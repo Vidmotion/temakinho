@@ -12,7 +12,14 @@ date_default_timezone_set( 'UTC' );
 
 function esc_html( $s ) { return htmlspecialchars( (string) $s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8' ); }
 function esc_attr( $s ) { return esc_html( $s ); }
-function esc_url( $s ) { return esc_html( $s ); }
+// Come WordPress: esc_url() ammette solo i protocolli noti e toglie gli altri (cid: compreso).
+function esc_url( $s ) {
+	$s = (string) $s;
+	if ( preg_match( '/^([a-z][a-z0-9+.-]*):/i', $s, $m ) && ! in_array( strtolower( $m[1] ), array( 'http', 'https', 'mailto', 'tel' ), true ) ) {
+		$s = substr( $s, strlen( $m[0] ) );
+	}
+	return esc_html( $s );
+}
 function wp_date( $format, $ts = null ) {
 	return ( new DateTimeImmutable( '@' . ( $ts ?? time() ) ) )->setTimezone( new DateTimeZone( 'Europe/Rome' ) )->format( $format );
 }
@@ -76,6 +83,7 @@ $inl_no = tmk_conv_mail_rejected_html();
 $GLOBALS['tmk_conv_mail_inline'] = false;
 check( 'accettata inline: nessuna immagine esterna', ! preg_match( '/<img[^>]+src="https?:/', $inl ) );
 check( 'accettata inline: ogni immagine e un cid', 6 === preg_match_all( '/<img[^>]+src="cid:tmk-[a-z_0-9]+"/', $inl ) );
+check( 'accettata inline: nessun src senza protocollo (cid tolto)', 0 === preg_match( '/<img[^>]+src="(?!cid:|https?:)/', $inl ) );
 check( 'rifiutata inline: solo il logo', 1 === preg_match_all( '/src="cid:tmk-logo"/', $inl_no ) && ! preg_match( '/<img[^>]+src="https?:/', $inl_no ) );
 check( 'accettata: ogni immagine ha un alt', 0 === preg_match( '/<img(?![^>]*alt=")/', $html ) );
 check( 'accettata: i titoli-immagine riportano il testo nell alt', false !== strpos( $html, 'alt="AVETE IL 15% DI SCONTO* DA TEMAKINHO. USATELO!"' ) && false !== strpos( $html, 'alt="–15% SUL MENU ALLA CARTA*"' ) );
