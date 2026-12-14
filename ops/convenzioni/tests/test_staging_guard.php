@@ -29,8 +29,8 @@ t( 'oggetto mostra i destinatari originali', false !== strpos( $mail['subject'],
 $mail = $F['wp_mail'][0]( array( 'to' => 'x@y.it', 'subject' => 's', 'headers' => "Cc: z@z.it\nFrom: a@b.it", 'message' => 'm' ) );
 t( 'intestazioni testuali: Cc tolto', ! preg_grep( '/^cc:/i', $mail['headers'] ) );
 
-$pl = $F['option_active_plugins'][0]( array( 'elementor/elementor.php', 'mailin/sendinblue.php', 'brevo/brevo.php', 'tmk-design-system/tmk-design-system.php' ) );
-t( 'Brevo/Sendinblue disattivati, gli altri restano', $pl === array( 'elementor/elementor.php', 'tmk-design-system/tmk-design-system.php' ) );
+$pl = $F['option_active_plugins'][0]( array( 'elementor/elementor.php', 'mailin/sendinblue.php', 'brevo/brevo.php', 'wp-mail-smtp/wp_mail_smtp.php', 'tmk-design-system/tmk-design-system.php' ) );
+t( 'Brevo/Sendinblue/WP Mail SMTP disattivati, gli altri restano', $pl === array( 'elementor/elementor.php', 'tmk-design-system/tmk-design-system.php' ) );
 
 $h = $F['pre_http_request'][0];
 t( 'chiamata a Brevo bloccata', $h( false, array(), 'https://api.brevo.com/v3/contacts' ) instanceof WP_Error );

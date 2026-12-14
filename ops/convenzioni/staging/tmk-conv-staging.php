@@ -46,7 +46,7 @@ if ( is_email( $tmk_stg_mailbox ) ) {
  * Quando lo staging contiene il database di produzione, NIENTE deve raggiungere clienti o candidati:
  *  1. ogni email di WordPress (moduli, candidature, notifiche, convenzioni) va solo alla casella di prova,
  *     senza Cc/Ccn; l'oggetto riporta i destinatari originali, cosi' si vede a chi sarebbe arrivata;
- *  2. il plugin Brevo/Sendinblue e' disattivato (parla con le liste via API, fuori da wp_mail);
+ *  2. i plugin Brevo/Sendinblue e WP Mail SMTP sono disattivati (liste via API e SMTP di produzione, fuori dal nostro controllo);
  *  3. le chiamate HTTP verso l'esterno sono bloccate (webhook dei moduli, CRM, newsletter), salvo wordpress.org;
  *  4. il sito e' visibile solo a chi e' collegato: i dati veri non restano pubblici su un indirizzo aperto.
  * Senza la variabile non cambia nulla.
@@ -70,7 +70,7 @@ if ( '' !== trim( (string) getenv( 'TMK_STAGING_REAL_DATA' ) ) ) {
 
 	add_filter( 'option_active_plugins', static function ( $plugins ) {
 		return array_values( array_filter( (array) $plugins, static function ( $p ) {
-			return ! preg_match( '#(brevo|sendinblue|mailin)#i', (string) $p );
+			return ! preg_match( '#(brevo|sendinblue|mailin|wp-mail-smtp|wpmailsmtp)#i', (string) $p );
 		} ) );
 	} );
 
