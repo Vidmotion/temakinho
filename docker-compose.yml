@@ -37,6 +37,7 @@ services:
       TMK_STAGING_SEED: ${TMK_STAGING_SEED:-}
       # Copia con dati veri: posta solo alla casella di prova, Brevo spento, HTTP esterno bloccato, accesso con login.
       TMK_STAGING_REAL_DATA: ${TMK_STAGING_REAL_DATA:-}
+      TMK_STAGING_ADMIN_PASSWORD: ${TMK_STAGING_ADMIN_PASSWORD:-}
       TMK_STAGING_USERS_PASSWORD: ${TMK_STAGING_USERS_PASSWORD:-}
       TMK_TEST_MAILBOX: ${TMK_TEST_MAILBOX:-}
       TMK_SMTP_HOST: ${TMK_SMTP_HOST:-}

@@ -86,6 +86,22 @@ if ( '' !== trim( (string) getenv( 'TMK_STAGING_REAL_DATA' ) ) ) {
 		update_option( $marker, gmdate( 'c' ), false );
 	}, 30 );
 
+	/*
+	 * Accesso di prova per chi collauda: se l'ambiente definisce TMK_STAGING_ADMIN_PASSWORD, l'utente «prova-admin»
+	 * (gia' presente nella copia) prende quella password. Non crea utenti e non tocca nessun altro account.
+	 * Per toglierlo basta cancellare la variabile in Dokploy: la password resta quella impostata e si cambia dal profilo.
+	 */
+	add_action( 'init', static function () {
+		$pass = (string) getenv( 'TMK_STAGING_ADMIN_PASSWORD' );
+		if ( '' === $pass ) {
+			return;
+		}
+		$user = get_user_by( 'login', 'prova-admin' );
+		if ( $user && ! wp_check_password( $pass, $user->user_pass, $user->ID ) ) {
+			wp_set_password( $pass, $user->ID );
+		}
+	}, 31 );
+
 	add_filter( 'wp_mail', static function ( $args ) use ( $tmk_stg_safe_box ) {
 		$orig = is_array( $args['to'] ?? null ) ? implode( ', ', $args['to'] ) : (string) ( $args['to'] ?? '' );
 		$headers = $args['headers'] ?? array();
