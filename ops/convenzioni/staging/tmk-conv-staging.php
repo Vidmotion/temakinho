@@ -54,6 +54,38 @@ if ( is_email( $tmk_stg_mailbox ) ) {
 if ( '' !== trim( (string) getenv( 'TMK_STAGING_REAL_DATA' ) ) ) {
 	$tmk_stg_safe_box = trim( (string) getenv( 'TMK_TEST_MAILBOX' ) );
 
+	/*
+	 * Una volta sola: toglie le voci di prova rimaste in una copia con dati veri (create quando lo staging aveva
+	 * ancora i dati finti). Si riconoscono solo con DUE segni insieme, mai per parola: l'elenco e' chiuso.
+	 *  - storico: riga 1, azienda «Storica Srl», email storica@example.com
+	 *  - richieste: id «CONV-STG-n» E email «referenten@example.com» sul modulo delle convenzioni
+	 */
+	add_action( 'init', static function () {
+		$marker = 'tmk_staging_seed_cleanup_1';
+		if ( get_option( $marker ) || ! function_exists( 'tmk_conv_team_history_table' ) ) {
+			return;
+		}
+		global $wpdb;
+		$p = $wpdb->prefix;
+		$t = tmk_conv_team_history_table();
+		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $t ) ) === $t ) {
+			$wpdb->query( $wpdb->prepare( "DELETE FROM {$t} WHERE source_row = 1 AND azienda = %s AND email = %s", 'Storica Srl', 'storica@example.com' ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		}
+		$sub = "{$p}e_submissions";
+		$val = "{$p}e_submissions_values";
+		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $val ) ) === $val ) {
+			$ids = $wpdb->get_col( "SELECT s.id FROM {$sub} s JOIN {$val} a ON a.submission_id = s.id AND a.`key` = 'id_richiesta' AND a.value REGEXP '^CONV-STG-[0-9]+\$' JOIN {$val} e ON e.submission_id = s.id AND e.`key` = 'email' AND e.value REGEXP '^referente[0-9]+@example[.]com\$' WHERE s.element_id = '9fc0788'" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			foreach ( array_map( 'intval', (array) $ids ) as $sid ) {
+				$wpdb->delete( $val, array( 'submission_id' => $sid ) );
+				$wpdb->delete( $sub, array( 'id' => $sid ) );
+				if ( function_exists( 'tmk_conv_decisions_table' ) ) {
+					$wpdb->delete( tmk_conv_decisions_table(), array( 'submission_id' => $sid ) );
+				}
+			}
+		}
+		update_option( $marker, gmdate( 'c' ), false );
+	}, 30 );
+
 	add_filter( 'wp_mail', static function ( $args ) use ( $tmk_stg_safe_box ) {
 		$orig = is_array( $args['to'] ?? null ) ? implode( ', ', $args['to'] ) : (string) ( $args['to'] ?? '' );
 		$headers = $args['headers'] ?? array();
@@ -134,6 +166,10 @@ add_action( 'init', static function () {
 		return; // il plugin si carica alla richiesta successiva
 	}
 	if ( '1' !== (string) getenv( 'TMK_STAGING_SEED' ) || ! function_exists( 'tmk_conv_decisions_install' ) ) {
+		return;
+	}
+	// Con dati veri le richieste di prova non vanno mai create: finirebbero mescolate a quelle dei clienti.
+	if ( '' !== trim( (string) getenv( 'TMK_STAGING_REAL_DATA' ) ) ) {
 		return;
 	}
 	if ( get_option( 'tmk_staging_seeded' ) ) {
