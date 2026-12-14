@@ -184,3 +184,7 @@ form.act .tmk-cta{min-height:var(--space-7);padding-inline:var(--space-4)}
 .tmk-team-share__actions{display:flex;flex-wrap:wrap;gap:var(--space-3)}
 .tmk-team-share__actions form{margin:0}
 
+/* Ricerca dal vivo: il pulsante «Cerca» serve solo se il JavaScript non c'e'; mentre carica l'elenco si attenua appena. */
+.tmk-team-filters.is-live .tmk-team-search-btn{display:none}
+#results[aria-busy="true"]{opacity:.6;transition:opacity var(--motion-feedback) ease-out}
+
