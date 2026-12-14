@@ -90,6 +90,11 @@ if ( '' !== trim( (string) getenv( 'TMK_STAGING_REAL_DATA' ) ) ) {
 		if ( false !== strpos( $path, 'wp-login.php' ) ) {
 			return;
 		}
+		// Link riservato di consultazione (codice segreto nell'indirizzo, spento finche' nessuno lo crea): e' proprio
+		// la cosa da provare senza password. Mostra solo azienda, stato e citta' delle convenzioni attive.
+		if ( 0 === strpos( $path, '/area-team/consultazione/' ) ) {
+			return;
+		}
 		wp_safe_redirect( wp_login_url( home_url( $path ) ) );
 		exit;
 	}, 0 );

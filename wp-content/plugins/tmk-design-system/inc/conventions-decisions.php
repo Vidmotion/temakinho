@@ -28,6 +28,11 @@ add_action( 'init', static function () {
 
 /** Puo' accettare o rifiutare le richieste. */
 function tmk_conv_can_decide() {
+	// Dal link riservato (senza password) si consulta e basta: nemmeno chi ha un account che decide ottiene i
+	// comandi, cosi' quella pagina e' identica per tutti.
+	if ( ! empty( $GLOBALS['tmk_conv_link_view'] ) ) {
+		return false;
+	}
 	return is_user_logged_in() && ( current_user_can( TMK_CONV_DECIDE_CAP ) || current_user_can( 'manage_options' ) );
 }
 
@@ -273,6 +278,9 @@ function tmk_conv_team_flash() {
 		'reinvio_fallito'  => array( 'warn', 'Invio non riuscito. Riprova tra poco.' ),
 		'gia_inviata'      => array( 'ok', 'L’email era già stata inviata.' ),
 		'gia_deciso'       => array( 'warn', 'Questa richiesta era già stata decisa: nessuna nuova email.' ),
+		'link_creato'      => array( 'ok', 'Link creato. Copialo qui sotto e mandalo ai ristoranti.' ),
+		'link_rigenerato'  => array( 'ok', 'Nuovo link creato. Quello di prima non funziona più: manda il nuovo ai ristoranti.' ),
+		'link_disattivato' => array( 'ok', 'Link disattivato. Chi lo aveva salvato non riesce più ad aprirlo.' ),
 		'errore'           => array( 'warn', 'Operazione non riuscita. Riapri il registro e riprova.' ),
 	);
 	$code = isset( $_GET['esito'] ) && is_string( $_GET['esito'] ) ? sanitize_key( wp_unslash( $_GET['esito'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification

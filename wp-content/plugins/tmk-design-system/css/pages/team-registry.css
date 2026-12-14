@@ -170,3 +170,17 @@ form.act .tmk-cta{min-height:var(--space-7);padding-inline:var(--space-4)}
 	.tmk-team-table td[data-key="email"]{white-space:normal;overflow-wrap:anywhere}
 	.tmk-team-table td[data-key="created"],.tmk-team-table td[data-key="decisione"]{white-space:normal}
 }
+
+/* Conteggio accanto a ogni stato: il registro non sembra mai "una riga sola". */
+.tmk-team-chip__n{margin-inline-start:var(--space-1);font-weight:var(--weight-structure-bold);color:var(--color-text-secondary)}
+.tmk-team-chip input:checked + span .tmk-team-chip__n{color:inherit}
+
+/* Link riservato per i ristoranti (solo per chi decide). */
+.tmk-team-share{margin:0 0 var(--space-5);background:var(--color-surface-raised);border:1.5px solid var(--color-border-default);border-radius:var(--radius-soft)}
+.tmk-team-share summary{cursor:pointer;padding:var(--space-4) var(--space-5);font-weight:var(--weight-structure-bold);color:var(--color-text-primary)}
+.tmk-team-share summary:focus-visible{outline:var(--focus-ring);outline-offset:var(--focus-ring-offset)}
+.tmk-team-share__body{display:grid;gap:var(--space-4);padding:0 var(--space-5) var(--space-5);max-width:72ch}
+.tmk-team-share__body p{margin:0;color:var(--color-text-secondary)}
+.tmk-team-share__actions{display:flex;flex-wrap:wrap;gap:var(--space-3)}
+.tmk-team-share__actions form{margin:0}
+
