@@ -31,14 +31,37 @@ add_filter( 'pre_wp_mail', static function ( $null, $atts ) {
 	return true;
 }, 10, 2 );
 
+/** Posta in arrivo finta: elenco delle email catturate, o il testo HTML di una (?i=N). */
+function tmk_test_mails( $single ) {
+	$log = (array) get_option( 'tmk_test_mail', array() );
+	if ( $single ) {
+		$i = isset( $_GET['i'] ) ? absint( $_GET['i'] ) : 0; // phpcs:ignore
+		header( 'Content-Type: text/html; charset=UTF-8' );
+		echo isset( $log[ $i ] ) ? $log[ $i ]['message'] : '<p>Email non trovata.</p>'; // phpcs:ignore
+		return;
+	}
+	header( 'Content-Type: text/html; charset=UTF-8' );
+	echo '<!doctype html><meta charset="utf-8"><title>Posta di prova</title><body style="font:16px system-ui;margin:24px"><h1>Posta di prova (nessuna email esce davvero)</h1>';
+	if ( ! $log ) {
+		echo '<p>Nessuna email ancora.</p>';
+	}
+	foreach ( array_reverse( array_keys( $log ), true ) as $i ) {
+		printf( '<p><strong>#%d</strong> a <code>%s</code> — %s — <a href="?tmk_test=mail&i=%d" target="_blank">apri</a></p>', $i, esc_html( $log[ $i ]['to'] ), esc_html( $log[ $i ]['subject'] ), $i ); // phpcs:ignore
+	}
+}
+
 function tmk_test_ids() {
 	return array( 'legacy' => 1, 'beta' => 2, 'gamma' => 3, 'delta' => 4 );
 }
 
 add_action( 'wp_loaded', static function () {
 	$what = isset( $_GET['tmk_test'] ) ? sanitize_key( $_GET['tmk_test'] ) : ''; // phpcs:ignore
-	if ( ! in_array( $what, array( 'setup', 'run' ), true ) ) {
+	if ( ! in_array( $what, array( 'setup', 'run', 'mails', 'mail' ), true ) ) {
 		return;
+	}
+	if ( 'mails' === $what || 'mail' === $what ) {
+		tmk_test_mails( 'mail' === $what );
+		exit;
 	}
 	header( 'Content-Type: text/plain; charset=UTF-8' );
 	'setup' === $what ? tmk_test_setup() : tmk_test_run();

@@ -190,17 +190,17 @@ function tmk_conv_team_table( $rows, $total, $page ) {
 	<p><strong><?php echo esc_html( $total ); ?></strong> voci · Dalla più recente, seguite dalle voci senza data</p>
 	<?php if ( $rows ) : ?>
 	<div class="scroll" tabindex="0" aria-label="Tabella richieste"><table><thead><tr>
-	<?php foreach ( tmk_conv_team_fields() as $label ) : ?><th scope="col"><?php echo esc_html( $label ); ?></th><?php endforeach; ?>
 	<?php if ( $can_decide ) : ?><th scope="col">Azioni</th><?php endif; ?>
+	<?php foreach ( tmk_conv_team_fields() as $label ) : ?><th scope="col"><?php echo esc_html( $label ); ?></th><?php endforeach; ?>
 	</tr></thead><tbody>
-	<?php foreach ( $rows as $row ) : ?><tr><?php foreach ( tmk_conv_team_fields() as $key => $label ) : ?><td><?php
+	<?php foreach ( $rows as $row ) : ?><tr><?php if ( $can_decide ) : ?><td><?php tmk_conv_team_actions( $row ); ?></td><?php endif; ?><?php foreach ( tmk_conv_team_fields() as $key => $label ) : ?><td><?php
 		if ( 'stato' === $key ) {
 			echo '<span class="st st-' . esc_attr( $row['stato_raw'] ?? '' ) . '">' . esc_html( $row[ $key ] ?? '' ) . '</span>';
 		} else {
 			echo esc_html( $row[ $key ] ?? '' );
 		}
 	?></td><?php endforeach; ?>
-	<?php if ( $can_decide ) : ?><td><?php tmk_conv_team_actions( $row ); ?></td><?php endif; ?></tr><?php endforeach; ?>
+	</tr><?php endforeach; ?>
 	</tbody></table></div>
 	<?php else : ?><p>Nessuna richiesta corrisponde ai filtri selezionati.</p><?php endif; ?>
 	<?php if ( $pages > 1 ) : ?><nav aria-label="Pagine"><?php if ( $page > 1 ) : ?><button form="filters" name="pagina" value="<?php echo (int) $page - 1; ?>">Precedente</button><?php endif; ?>
