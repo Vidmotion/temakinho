@@ -152,3 +152,6 @@ TMK DOCUMENTS/screencapture-temakinho-integrityline-app-page-appPageName-Privacy
 
 # Convenzioni: casella email di prova personale (mai in Git, il repository e' pubblico)
 ops/convenzioni/tests/playground/mu-plugins/mailbox.local
+
+# --- Dati personali delle convenzioni (Excel del cliente): mai nel repository pubblico ---
+/ops/convenzioni/dati-privati/
