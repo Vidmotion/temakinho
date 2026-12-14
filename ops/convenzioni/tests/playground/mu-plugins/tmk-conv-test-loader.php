@@ -112,9 +112,9 @@ function tmk_test_as( $login ) {
 	wp_set_current_user( $u ? $u->ID : 0 );
 }
 
-function tmk_test_ids_of( $login, $stato ) {
+function tmk_test_ids_of( $login, $stato, $citta = array() ) {
 	tmk_test_as( $login );
-	list( $rows ) = tmk_conv_team_query( array( 'q' => '', 'citta' => '', 'dal' => '', 'al' => '', 'stato' => $stato ), 1 );
+	list( $rows ) = tmk_conv_team_query( array( 'q' => '', 'citta' => $citta, 'dal' => '', 'al' => '', 'stato' => $stato ), 1 );
 	$out = array();
 	foreach ( $rows as $r ) {
 		$out[] = ( 'Storico Excel' === $r['source'] ? 'H' : '' ) . $r['id'];
@@ -165,12 +165,15 @@ function tmk_test_run() {
 	$t( 'accetta Beta: esito accettata', 'accettata' === $r, $r );
 	$m = $mails();
 	$t( 'accetta Beta: una email', 1 === count( $m ), (string) count( $m ) );
-	$t( 'accetta Beta: destinatario', isset( $m[0] ) && 'beta@example.com' === $m[0]['to'] );
+	// Con una casella di prova configurata (mailbox.local, fuori da Git) tutte le email vanno a lei e partono da lei.
+	$box = function_exists( 'tmk_test_mailbox' ) ? tmk_test_mailbox() : '';
+	$t( 'accetta Beta: destinatario', isset( $m[0] ) && ( $box ?: 'beta@example.com' ) === $m[0]['to'] );
 	$t( 'accetta Beta: oggetto', isset( $m[0] ) && 'Temakinho | La tua convenzione aziendale è attiva' === $m[0]['subject'] );
 	$t( 'accetta Beta: solo Milano e Roma', isset( $m[0] ) && false !== strpos( $m[0]['message'], 'nei nostri ristoranti di Milano e Roma.' ) && ! preg_match( '/Bologna|Rimini|Reggio/', $m[0]['message'] ) );
 	$t( 'accetta Beta: niente "ottobre"', isset( $m[0] ) && false === strpos( $m[0]['message'], 'ottobre' ) );
 	$h = isset( $m[0] ) ? implode( "\n", (array) $m[0]['headers'] ) : '';
-	$t( 'accetta Beta: mittente e Reply-To info@temakinho.com', false !== strpos( $h, 'From: Temakinho <info@temakinho.com>' ) && false !== strpos( $h, 'Reply-To: info@temakinho.com' ), $h );
+	$from = $box ?: 'info@temakinho.com';
+	$t( 'accetta Beta: mittente e Reply-To', false !== strpos( $h, 'From: Temakinho <' . $from . '>' ) && false !== strpos( $h, 'Reply-To: ' . $from ), $h );
 	$t( 'accetta Beta: HTML', false !== strpos( $h, 'text/html' ) );
 	$d = $row( 2 );
 	$t( 'accetta Beta: registrata (accepted, email inviata)', $d && 'accepted' === $d['status'] && 'sent' === $d['mail_status'] );
@@ -222,6 +225,17 @@ function tmk_test_run() {
 	$t( 'reinvio Delta: reinviata', 'reinviata' === $r, $r );
 	$m = $mails();
 	$t( 'reinvio Delta: una email in piu con 3 citta', count( $m ) === $before + 1 && false !== strpos( end( $m )['message'], 'di Bologna, Reggio Calabria e Rimini.' ) );
+	// Filtro citta' a scelta multipla (OR) e come interagisce con la visibilita' del lettore.
+	$g = tmk_test_ids_of( 'gestore', 'tutte', array( 'Rimini' ) );
+	$t( 'filtro citta: Rimini = Gamma e Delta', '3,4' === $g, $g );
+	$g = tmk_test_ids_of( 'gestore', 'tutte', array( 'Roma', 'Bologna' ) );
+	$t( 'filtro citta: Roma + Bologna = Beta, Delta e lo storico', '2,4,H1' === $g, $g );
+	$g = tmk_test_ids_of( 'gestore', 'tutte', array() );
+	$t( 'filtro citta: nessuna scelta = tutte', '1,2,3,4,H1' === $g, $g );
+	$g = tmk_test_ids_of( 'lettore', 'tutte', array( 'Rimini' ) );
+	$t( 'filtro citta: il lettore vede solo le attive anche filtrando', '4' === $g, $g );
+	$g = tmk_test_ids_of( 'gestore', 'tutte', array( "Roma' OR 1=1 --" ) );
+	$t( 'filtro citta: testo malevolo = nessun risultato, nessun errore', '' === $g, $g );
 	$r = tmk_conv_resend( 4 );
 	$t( 'secondo reinvio: gia_inviata, nessuna email', 'gia_inviata' === $r && count( $mails() ) === $before + 1, $r );
 

@@ -52,12 +52,20 @@ $tmk_logo = function_exists( 'tmk_get_logo_svg_markup' ) ? tmk_get_logo_svg_mark
 <form method="post" id="filters" class="tmk-team-filters" action="<?php echo esc_url( tmk_conv_team_url() ); ?>">
 <?php wp_nonce_field( 'tmk_team_read', '_wpnonce', false ); ?>
 <label class="tmk-form__field is-wide"><span class="tmk-form__label">Cerca per azienda, email o ID</span><input class="tmk-form__input" name="q" type="search" value="<?php echo esc_attr( $filters['q'] ); ?>"></label>
-<label class="tmk-form__field"><span class="tmk-form__label">Città</span><input class="tmk-form__input" name="citta" value="<?php echo esc_attr( $filters['citta'] ); ?>"></label>
-<?php if ( $tmk_decide ) : ?><label class="tmk-form__field"><span class="tmk-form__label">Stato</span><select class="tmk-form__select" name="stato">
-<?php foreach ( array( 'in_attesa' => 'In attesa', 'attive' => 'Attive', 'rifiutate' => 'Rifiutate', 'precedenti' => 'Precedenti al nuovo flusso', 'tutte' => 'Tutte' ) as $value => $label ) : ?><option value="<?php echo esc_attr( $value ); ?>"<?php selected( $filters['stato'], $value ); ?>><?php echo esc_html( $label ); ?></option><?php endforeach; ?>
-</select></label><?php endif; ?>
 <label class="tmk-form__field"><span class="tmk-form__label">Dal</span><input class="tmk-form__input" name="dal" type="date" value="<?php echo esc_attr( $filters['dal'] ); ?>"></label>
 <label class="tmk-form__field"><span class="tmk-form__label">Al</span><input class="tmk-form__input" name="al" type="date" value="<?php echo esc_attr( $filters['al'] ); ?>"></label>
+<fieldset class="tmk-team-group">
+	<legend class="tmk-form__label">Città <span class="tmk-team-hint">Puoi sceglierne più di una. Senza scelta le vedi tutte.</span></legend>
+	<div class="tmk-team-chips">
+	<?php foreach ( tmk_conv_team_cities() as $tmk_city ) : ?><label class="tmk-team-chip"><input type="checkbox" name="citta[]" value="<?php echo esc_attr( $tmk_city ); ?>"<?php checked( in_array( $tmk_city, (array) $filters['citta'], true ) ); ?>><span><?php echo esc_html( $tmk_city ); ?></span></label><?php endforeach; ?>
+	</div>
+</fieldset>
+<?php if ( $tmk_decide ) : ?><fieldset class="tmk-team-group">
+	<legend class="tmk-form__label">Stato</legend>
+	<div class="tmk-team-chips">
+	<?php foreach ( array( 'in_attesa' => 'In attesa', 'attive' => 'Attive', 'rifiutate' => 'Rifiutate', 'precedenti' => 'Precedenti al nuovo flusso', 'tutte' => 'Tutte' ) as $value => $label ) : ?><label class="tmk-team-chip"><input type="radio" name="stato" value="<?php echo esc_attr( $value ); ?>"<?php checked( $filters['stato'], $value ); ?>><span><?php echo esc_html( $label ); ?></span></label><?php endforeach; ?>
+	</div>
+</fieldset><?php endif; ?>
 <div class="tmk-team-filters__actions">
 	<button class="tmk-cta tmk-cta--secondary">Cerca</button>
 	<a class="tmk-team-reset" href="<?php echo esc_url( tmk_conv_team_url() ); ?>">Azzera i filtri</a>

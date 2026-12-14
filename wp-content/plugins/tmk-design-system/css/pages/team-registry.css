@@ -50,6 +50,22 @@ body.tmk-team{background:var(--color-surface);color:var(--color-text-primary)}
 .tmk-team-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr));gap:var(--space-4) var(--space-5);align-items:end;margin:0 0 var(--space-7);padding:var(--space-5);background:var(--color-surface-raised);border:1.5px solid var(--color-border-default);border-radius:var(--radius-soft)}
 .tmk-team-filters .is-wide{grid-column:span 2}
 .tmk-team-filters input,.tmk-team-filters select{min-height:var(--space-7)}
+/* ---- Scelte a pulsante: città (più di una) e stato (una sola) ----
+   Stessa forma delle scelte del modulo Contatti del sito (pillola, bordo 1.5px, testo medio), ma
+   quando e' attiva si riempie d'inchiostro e mostra una spunta: l'arancio resta riservato
+   all'unica azione principale della pagina (Accetta) e lo stato non dipende dal solo colore. */
+.tmk-team-group{grid-column:1 / -1;min-width:0;margin:0;padding:0;border:0}
+.tmk-team-group legend{padding:0;margin-block-end:var(--space-3)}
+.tmk-team-hint{margin-inline-start:var(--space-2);font-weight:var(--weight-structure);color:var(--color-text-secondary)}
+.tmk-team-chips{display:flex;flex-wrap:wrap;gap:var(--space-3)}
+.tmk-team-chip{position:relative;display:inline-flex}
+.tmk-team-chip input{position:absolute;inset:0;margin:0;opacity:0;cursor:pointer}
+.tmk-team-chip span{display:inline-flex;align-items:center;gap:var(--space-2);min-height:calc(var(--space-7) - var(--space-1));padding:var(--space-2) var(--space-4);border:1.5px solid var(--color-border-default);border-radius:var(--radius-pill);background:var(--color-surface);color:var(--color-text-secondary);font-weight:var(--weight-structure-medium);font-size:var(--text-body-small);line-height:1;transition:background var(--motion-feedback) var(--ease-out),border-color var(--motion-feedback) var(--ease-out),color var(--motion-feedback) var(--ease-out)}
+.tmk-team-chip:hover span{border-color:var(--color-border-strong);color:var(--color-text-primary)}
+.tmk-team-chip input:checked + span{background:var(--color-surface-inverse);border-color:var(--color-surface-inverse);color:var(--color-text-inverse)}
+.tmk-team-chip input[type="checkbox"]:checked + span::before{content:"✓";font-weight:var(--weight-structure-bold)}
+.tmk-team-chip input:focus-visible + span{outline:var(--focus-ring);outline-offset:var(--focus-ring-offset)}
+
 .tmk-team-filters__actions{grid-column:1 / -1;display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-3) var(--space-5);padding-block-start:var(--space-4);border-block-start:1px solid var(--color-border-default)}
 .tmk-team-filters__actions .tmk-cta{min-height:var(--space-7)}
 .tmk-team-reset{font-weight:var(--weight-structure-medium)}

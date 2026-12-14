@@ -124,7 +124,10 @@ function tmk_conv_send_outcome( $email, $status, array $cities, $timestamp ) {
 		'Reply-To: ' . $sender,
 		'X-TMK-Sender: ' . $token,
 	);
-	return (bool) wp_mail( $email, tmk_conv_mail_subject( $status ), $html, $headers );
+	// Per le prove: il filtro permette di dirottare le email di esito su una casella di test (senza
+	// scrivere l'indirizzo nel codice). In produzione nessuno lo usa e il destinatario e' il referente.
+	$to = (string) apply_filters( 'tmk_conv_outcome_recipient', $email, $status );
+	return (bool) wp_mail( $to, tmk_conv_mail_subject( $status ), $html, $headers );
 }
 
 function tmk_conv_decision_set_mail( $submission_id, $sent ) {

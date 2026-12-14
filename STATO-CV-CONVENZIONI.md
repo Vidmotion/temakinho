@@ -56,3 +56,8 @@ Procedure: `ops/cv-access/RUNBOOK.md`. Prove: `ops/cv-access/tests/` (staging) e
 - Tabella: l'azienda è la prima colonna, le azioni chiudono la riga e restano visibili anche scorrendo di lato. Sotto i 760px ogni riga è una scheda.
 - Verificato: contrasti ≥ 4,5:1 su tutti i testi (etichette di stato ≥ 6,8:1), focus da tastiera, salto al contenuto, nessuno scorrimento orizzontale a 375/768/1440; test mail 49/49 e Playground superati.
 - Non verificato: il logo vero del sito (nel sito di prova manca l'allegato) e Elementor/MySQL reali.
+
+### 14/12/2026 — filtri a scelta e casella di prova
+- Filtri del registro: le città sono caselle a scelta multipla (Milano, Roma, Bologna, Rimini, Reggio Calabria; più città = una o l'altra) e lo stato è una scelta a pulsanti. Le caselle selezionate sono scure con la spunta: l'arancio resta riservato ad Accetta. Il filtro accetta solo città note.
+- Nuovo punto di aggancio `tmk_conv_outcome_recipient` (1.25.0): permette di dirottare le email di esito su una casella di prova. Il mittente si cambia già con `tmk_conv_sender_email`.
+- Prove locali: se esiste `ops/convenzioni/tests/playground/mu-plugins/mailbox.local` (una riga con un indirizzo, ignorato da Git perché il repository è pubblico) le email di esito partono e arrivano a quell'indirizzo. Non è un invio reale: in locale le email sono catturate e si leggono su `/?tmk_test=mails`. Per una consegna vera serve un invio configurato (SMTP/Brevo) su staging e un mittente verificato in Brevo.

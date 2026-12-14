@@ -71,6 +71,25 @@ function tmk_conv_team_virtual_fields() {
 	return array( 'source', 'created', 'excel_total', 'stato', 'decisione', 'mail' );
 }
 
+/** Città tra cui scegliere nei filtri: le stesse opzioni del modulo pubblico. */
+function tmk_conv_team_cities() {
+	return array( 'Milano', 'Roma', 'Bologna', 'Rimini', 'Reggio Calabria' );
+}
+
+/** Valori multipli del filtro (caselle): solo stringhe, solo città note. */
+function tmk_conv_team_post_cities() {
+	if ( ! isset( $_POST['citta'] ) || ! is_array( $_POST['citta'] ) ) {
+		return array();
+	}
+	$posted = array_map(
+		static function ( $v ) {
+			return is_string( $v ) ? sanitize_text_field( wp_unslash( $v ) ) : '';
+		},
+		$_POST['citta']
+	);
+	return array_values( array_intersect( tmk_conv_team_cities(), $posted ) );
+}
+
 function tmk_conv_team_post( $key ) {
 	return isset( $_POST[ $key ] ) && is_string( $_POST[ $key ] ) ? sanitize_text_field( wp_unslash( $_POST[ $key ] ) ) : '';
 }
@@ -156,8 +175,13 @@ function tmk_conv_team_query( $filters, $page, $export = false ) {
 		$like = '%' . $wpdb->esc_like( $filters['q'] ) . '%';
 		$select .= $wpdb->prepare( ' AND (azienda LIKE %s OR email LIKE %s OR id_richiesta LIKE %s)', $like, $like, $like );
 	}
-	if ( '' !== $filters['citta'] ) {
-		$select .= $wpdb->prepare( ' AND citta LIKE %s', '%' . $wpdb->esc_like( $filters['citta'] ) . '%' );
+	$cities = array_values( array_filter( array_map( 'strval', (array) ( $filters['citta'] ?? array() ) ), 'strlen' ) );
+	if ( $cities ) {
+		$likes = array();
+		foreach ( $cities as $city ) {
+			$likes[] = $wpdb->prepare( 'citta LIKE %s', '%' . $wpdb->esc_like( $city ) . '%' );
+		}
+		$select .= ' AND (' . implode( ' OR ', $likes ) . ')';
 	}
 	$total = $export ? 0 : (int) $wpdb->get_var( 'SELECT COUNT(*)' . $select );
 	$page  = min( max( 1, $page ), max( 1, (int) ceil( $total / 50 ) ) );
@@ -254,9 +278,10 @@ add_action( 'template_redirect', static function () {
 	}
 	status_header( 200 );
 	$filters = array();
-	foreach ( array( 'q', 'citta', 'dal', 'al', 'stato' ) as $key ) {
+	foreach ( array( 'q', 'dal', 'al', 'stato' ) as $key ) {
 		$filters[ $key ] = tmk_conv_team_post( $key );
 	}
+	$filters['citta'] = tmk_conv_team_post_cities();
 	// Chi decide parte dalle richieste in attesa; chi consulta vede sempre e solo le attive.
 	$filters['stato'] = tmk_conv_can_decide() ? ( '' === $filters['stato'] ? 'in_attesa' : $filters['stato'] ) : 'attive';
 	$page = max( 1, (int) tmk_conv_team_post( 'pagina' ) );
