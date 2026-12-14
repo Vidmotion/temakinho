@@ -41,6 +41,60 @@ if ( is_email( $tmk_stg_mailbox ) ) {
 	} );
 }
 
+/* ------------------------------------------------------------------------------------------------
+ * COPIA CON DATI VERI (TMK_STAGING_REAL_DATA=1): rete di sicurezza generale.
+ * Quando lo staging contiene il database di produzione, NIENTE deve raggiungere clienti o candidati:
+ *  1. ogni email di WordPress (moduli, candidature, notifiche, convenzioni) va solo alla casella di prova,
+ *     senza Cc/Ccn; l'oggetto riporta i destinatari originali, cosi' si vede a chi sarebbe arrivata;
+ *  2. il plugin Brevo/Sendinblue e' disattivato (parla con le liste via API, fuori da wp_mail);
+ *  3. le chiamate HTTP verso l'esterno sono bloccate (webhook dei moduli, CRM, newsletter), salvo wordpress.org;
+ *  4. il sito e' visibile solo a chi e' collegato: i dati veri non restano pubblici su un indirizzo aperto.
+ * Senza la variabile non cambia nulla.
+ * ------------------------------------------------------------------------------------------------ */
+if ( '' !== trim( (string) getenv( 'TMK_STAGING_REAL_DATA' ) ) ) {
+	$tmk_stg_safe_box = trim( (string) getenv( 'TMK_TEST_MAILBOX' ) );
+
+	add_filter( 'wp_mail', static function ( $args ) use ( $tmk_stg_safe_box ) {
+		$orig = is_array( $args['to'] ?? null ) ? implode( ', ', $args['to'] ) : (string) ( $args['to'] ?? '' );
+		$headers = $args['headers'] ?? array();
+		$headers = is_array( $headers ) ? $headers : preg_split( "/\r\n|\r|\n/", (string) $headers );
+		$headers = array_values( array_filter( (array) $headers, static function ( $h ) {
+			return ! preg_match( '/^\s*(cc|bcc)\s*:/i', (string) $h );
+		} ) );
+		$args['headers'] = $headers;
+		// Senza casella valida la posta non parte: meglio nessuna mail che una mail al cliente.
+		$args['to']      = is_email( $tmk_stg_safe_box ) ? $tmk_stg_safe_box : 'nessuno@invalid.invalid';
+		$args['subject'] = '[STAGING → ' . $orig . '] ' . ( $args['subject'] ?? '' );
+		return $args;
+	}, PHP_INT_MAX );
+
+	add_filter( 'option_active_plugins', static function ( $plugins ) {
+		return array_values( array_filter( (array) $plugins, static function ( $p ) {
+			return ! preg_match( '#(brevo|sendinblue|mailin)#i', (string) $p );
+		} ) );
+	} );
+
+	add_filter( 'pre_http_request', static function ( $pre, $args, $url ) {
+		$host = (string) wp_parse_url( $url, PHP_URL_HOST );
+		if ( '' === $host || 'localhost' === $host || '127.0.0.1' === $host || preg_match( '#(^|\.)wordpress\.org$#i', $host ) ) {
+			return $pre;
+		}
+		return new WP_Error( 'tmk_staging_blocked', 'Staging con dati veri: chiamate esterne bloccate (' . $host . ').' );
+	}, 1, 3 );
+
+	add_action( 'template_redirect', static function () {
+		if ( is_user_logged_in() || is_admin() || ( defined( 'DOING_AJAX' ) && DOING_AJAX ) ) {
+			return;
+		}
+		$path = (string) wp_parse_url( $_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH ); // phpcs:ignore
+		if ( false !== strpos( $path, 'wp-login.php' ) ) {
+			return;
+		}
+		wp_safe_redirect( wp_login_url( home_url( $path ) ) );
+		exit;
+	}, 0 );
+}
+
 /* Invio vero via SMTP (Brevo). Le credenziali arrivano solo dall'ambiente. */
 add_action( 'phpmailer_init', static function ( $mailer ) {
 	$host = trim( (string) getenv( 'TMK_SMTP_HOST' ) );
