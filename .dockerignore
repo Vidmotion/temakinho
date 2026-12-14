@@ -107,6 +107,9 @@ docker-compose.yml
 !wp-content/plugins/tmk-design-system
 !wp-content/plugins/tmk-design-system/**
 
+# STAGING (solo branch `staging-convenzioni`): il mu-plugin di staging entra nell'immagine.
+!ops/convenzioni/staging/tmk-conv-staging.php
+
 # --- 4. Dentro il plugin custom, fuori cio' che non serve al runtime -----
 wp-content/plugins/tmk-design-system/**/.DS_Store
 wp-content/plugins/tmk-design-system/**/*.bak
