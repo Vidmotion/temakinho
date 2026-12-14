@@ -115,7 +115,20 @@ function tmk_conv_send_outcome( $email, $status, array $cities, $timestamp ) {
 	if ( '' === $sender ) {
 		return false;
 	}
-	$html = 'accepted' === $status ? tmk_conv_mail_accepted_html( $cities, $timestamp ) : tmk_conv_mail_rejected_html();
+	// Foto e titoli viaggiano dentro il messaggio (cid:): si vedono anche se il programma di posta
+	// blocca le immagini esterne. Il flag vale solo per la composizione di questa email.
+	$GLOBALS['tmk_conv_mail_inline'] = true;
+	$html                            = 'accepted' === $status ? tmk_conv_mail_accepted_html( $cities, $timestamp ) : tmk_conv_mail_rejected_html();
+	$GLOBALS['tmk_conv_mail_inline'] = false;
+	$embed                           = static function ( $mailer ) use ( $status ) {
+		foreach ( tmk_conv_mail_image_keys( $status ) as $key ) {
+			$path = tmk_conv_mail_image_path( $key );
+			if ( '' !== $path && is_readable( $path ) ) {
+				$mailer->addEmbeddedImage( $path, 'tmk-' . $key, basename( $path ), 'base64', 'image/' . ( 'png' === pathinfo( $path, PATHINFO_EXTENSION ) ? 'png' : 'jpeg' ) );
+			}
+		}
+	};
+	add_action( 'phpmailer_init', $embed );
 	tmk_conv_sender_token( true );
 	$token   = tmk_conv_sender_token();
 	$headers = array(
@@ -127,7 +140,9 @@ function tmk_conv_send_outcome( $email, $status, array $cities, $timestamp ) {
 	// Per le prove: il filtro permette di dirottare le email di esito su una casella di test (senza
 	// scrivere l'indirizzo nel codice). In produzione nessuno lo usa e il destinatario e' il referente.
 	$to = (string) apply_filters( 'tmk_conv_outcome_recipient', $email, $status );
-	return (bool) wp_mail( $to, tmk_conv_mail_subject( $status ), $html, $headers );
+	$sent = (bool) wp_mail( $to, tmk_conv_mail_subject( $status ), $html, $headers );
+	remove_action( 'phpmailer_init', $embed );
+	return $sent;
 }
 
 function tmk_conv_decision_set_mail( $submission_id, $sent ) {
