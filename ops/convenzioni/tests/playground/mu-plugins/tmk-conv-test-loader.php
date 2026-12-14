@@ -254,7 +254,7 @@ function tmk_test_run() {
 	tmk_test_as( 'gestore' );
 	$t( 'gestore: colonna "Email di esito"', isset( tmk_conv_team_fields()['mail'] ) );
 
-	// Excel generato dal codice: foglio attivo + foglio nascosto "Rifiutate" (solo per chi decide)
+	// Excel generato dal codice: foglio attivo + secondo foglio visibile "Rifiutate" (solo per chi decide)
 	require_once TMK_DS_PATH . 'inc/conventions-team-xlsx.php';
 	$read_xlsx = static function ( array $sheets ) {
 		$file = tmk_conv_team_xlsx_build( $sheets );
@@ -293,7 +293,7 @@ function tmk_test_run() {
 	$sheets = tmk_conv_team_export_sheets( $flt );
 	$x      = $read_xlsx( $sheets );
 	$t( 'excel gestore: due fogli, Convenzioni e Rifiutate', array( 'Convenzioni', 'Rifiutate' ) === $x['names'], implode( ',', $x['names'] ) );
-	$t( 'excel gestore: Rifiutate e nascosto, Convenzioni no', array( false, true ) === $x['hidden'] );
+	$t( 'excel gestore: due fogli, nessuno nascosto, Rifiutate e il secondo', array( false, false ) === $x['hidden'] && 'Rifiutate' === ( $x['names'][1] ?? '' ) );
 	$act = tmk_test_ids_of( 'gestore', 'attive' );
 	$rej = tmk_test_ids_of( 'gestore', 'rifiutate' );
 	$t( 'excel gestore: righe Convenzioni = attive del registro', count( $x['texts'][0] ) - 1 === count( array_filter( explode( ',', $act ) ) ), $act );
