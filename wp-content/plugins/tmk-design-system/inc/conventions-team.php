@@ -237,7 +237,7 @@ function tmk_conv_team_export_sheets( array $filters ) {
 	$sheets = array( array( 'name' => 'Convenzioni', 'fields' => $fields, 'rows' => $rows ) );
 	if ( tmk_conv_can_decide() ) {
 		list( $rejected ) = tmk_conv_team_query( array_merge( $filters, array( 'stato' => 'rifiutate' ) ), 1, true );
-		$sheets[] = array( 'name' => 'Rifiutate', 'fields' => $fields, 'rows' => $rejected, 'hidden' => true );
+		$sheets[] = array( 'name' => 'Rifiutate', 'fields' => $fields, 'rows' => $rejected );
 	}
 	return $sheets;
 }
