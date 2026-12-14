@@ -69,7 +69,6 @@ body.tmk-team{background:var(--color-surface);color:var(--color-text-primary)}
 .tmk-team-filters__actions{grid-column:1 / -1;display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-3) var(--space-5);padding-block-start:var(--space-4);border-block-start:1px solid var(--color-border-default)}
 .tmk-team-filters__actions .tmk-cta{min-height:var(--space-7)}
 .tmk-team-reset{font-weight:var(--weight-structure-medium)}
-.tmk-team-filters__export{margin-inline-start:auto}
 
 /* ---- Risultati ---- */
 .tmk-team-meta{margin:0 0 var(--space-4);color:var(--color-text-secondary)}
@@ -133,7 +132,6 @@ form.act .tmk-cta{min-height:var(--space-7);padding-inline:var(--space-4)}
 	.tmk-team-count__l{max-width:none}
 	.tmk-team-filters{padding:var(--space-4)}
 	.tmk-team-filters .is-wide{grid-column:auto}
-	.tmk-team-filters__export{margin-inline-start:0}
 	.tmk-team-filters__actions .tmk-cta{flex:1 1 12rem}
 
 	.scroll{overflow:visible;background:none;border:0;border-radius:0}
@@ -155,9 +153,6 @@ form.act .tmk-cta{min-height:var(--space-7);padding-inline:var(--space-4)}
 	form.act{flex-direction:row;flex-wrap:wrap}
 	form.act .tmk-cta{flex:1 1 8rem;min-height:var(--space-7)}
 }
-
-/* 1.25.0 — nota sull'Excel (solo per chi decide): una riga sotto i filtri, sull'intera larghezza. */
-.tmk-team-export-note{grid-column:1 / -1;margin:0;font-size:var(--text-body-small);line-height:var(--leading-meta,1.5)}
 
 /* «Altri dati»: le colonne di consultazione occasionale stanno sotto il nome dell'azienda, aperte a richiesta. */
 .tmk-team-more{margin-block-start:var(--space-2);font-weight:var(--weight-structure)}

@@ -91,9 +91,7 @@ $tmk_logo = function_exists( 'tmk_get_logo_svg_markup' ) ? tmk_get_logo_svg_mark
 <div class="tmk-team-filters__actions">
 	<button class="tmk-cta tmk-cta--secondary tmk-team-search-btn">Cerca</button>
 	<a class="tmk-team-reset" href="<?php echo esc_url( tmk_conv_team_url() ); ?>">Azzera i filtri</a>
-	<button class="tmk-cta tmk-cta--secondary tmk-team-filters__export" type="submit" name="azione" value="xlsx">Scarica Excel</button>
 </div>
-<?php if ( $tmk_decide ) : ?><p class="tmk-team-hint tmk-team-export-note">L’Excel contiene le convenzioni attive nel foglio «Convenzioni». Le rifiutate sono nel secondo foglio, «Rifiutate».</p><?php else : ?><p class="tmk-team-hint tmk-team-export-note">L’Excel contiene azienda, stato e città delle convenzioni attive.</p><?php endif; ?>
 </form>
 
 <div id="results"><?php tmk_conv_team_table( $rows, $total, $page ); ?></div>
@@ -159,10 +157,9 @@ $tmk_logo = function_exists( 'tmk_get_logo_svg_markup' ) ? tmk_get_logo_svg_mark
    clearTimeout(timer);
    refresh({reset:true});
  });
- // Invio nel campo di ricerca e pulsanti «Precedente / Successiva»: restano nella pagina. L'Excel e' un vero scaricamento.
+ // Invio nel campo di ricerca e pulsanti «Precedente / Successiva»: restano nella pagina.
  form.addEventListener('submit', e => {
    const s = e.submitter;
-   if (s && s.name === 'azione' && s.value === 'xlsx') return;
    e.preventDefault();
    page = s && s.name === 'pagina' ? parseInt(s.value,10) || 1 : 1;
    clearTimeout(timer);

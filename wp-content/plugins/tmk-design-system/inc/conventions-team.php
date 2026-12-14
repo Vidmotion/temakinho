@@ -264,12 +264,10 @@ function tmk_conv_team_counts( array $filters ) {
 
 /**
  * Ordine delle colonne a schermo: prima chi e' (azienda) e a che punto e' (stato), poi i dettagli.
- * L'esportazione Excel usa invece tmk_conv_team_fields() cosi' com'e': non cambia.
  */
 function tmk_conv_team_display_fields() {
 	$fields = tmk_conv_team_fields();
-	// Chi consulta (account di sola lettura o link riservato) vede solo azienda, stato e citta': e' la stessa regola
-	// per lo schermo e per l'Excel, che usa questo elenco.
+	// Chi consulta (account di sola lettura o link riservato) vede solo azienda, stato e citta'.
 	$basic = array( 'azienda', 'stato', 'citta' );
 	$order  = array( 'azienda', 'stato', 'citta', 'created', 'decisione', 'email', 'dipendenti', 'settore', 'sito_web', 'source', 'id_richiesta', 'privacy', 'excel_total', 'mail' );
 	$out    = array();
@@ -289,32 +287,12 @@ function tmk_conv_team_display_fields() {
 	return $basic_fields;
 }
 
-/**
- * 1.25.0 — fogli dell'Excel. Il primo, "Convenzioni", rispecchia il registro: le convenzioni attive, con le
- * stesse colonne e nello stesso ordine che si vedono a schermo. Solo per chi decide c'e' anche "Rifiutate",
- * un foglio NASCOSTO con lo storico dei rifiuti: non si vede tra le schede e chi consulta non lo riceve affatto
- * (non e' una questione di nasconderlo: nel suo file non esiste). Ricerca, date e citta' scelte nei filtri si
- * applicano a entrambi i fogli; lo stato no, perche' ogni foglio ha il proprio.
- */
-function tmk_conv_team_export_sheets( array $filters ) {
-	$fields = tmk_conv_team_display_fields();
-	$active = array_merge( $filters, array( 'stato' => 'attive' ) );
-	list( $rows ) = tmk_conv_team_query( $active, 1, true );
-	$sheets = array( array( 'name' => 'Convenzioni', 'fields' => $fields, 'rows' => $rows ) );
-	if ( tmk_conv_can_decide() ) {
-		list( $rejected ) = tmk_conv_team_query( array_merge( $filters, array( 'stato' => 'rifiutate' ) ), 1, true );
-		$sheets[] = array( 'name' => 'Rifiutate', 'fields' => $fields, 'rows' => $rejected );
-	}
-	return $sheets;
-}
-
 function tmk_conv_team_table( $rows, $total, $page ) {
 	$pages     = max( 1, (int) ceil( $total / 50 ) );
 	$can_decide = tmk_conv_can_decide();
 	$all       = tmk_conv_team_display_fields();
 	// A schermo le colonne di tutti i giorni; il resto (settore, sito, origine, ID, privacy...) sta in «Altri dati»
 	// sotto il nome dell'azienda: tutto resta consultabile, ma la tabella entra nello schermo senza scorrere di lato.
-	// L'Excel invece ha tutte le colonne.
 	$main_keys = $can_decide ? array( 'azienda', 'stato', 'citta', 'created', 'decisione', 'email', 'dipendenti' ) : array_keys( $all );
 	$columns   = array_intersect_key( $all, array_flip( $main_keys ) );
 	$more      = array_diff_key( $all, $columns ); // vuoto per chi consulta: ha gia' solo le tre colonne
@@ -419,9 +397,9 @@ add_action( 'template_redirect', static function () {
 	}
 	$action = tmk_conv_team_post( 'azione' );
 	if ( $link_mode ) {
-		// Solo lettura: l'unica cosa che si puo' chiedere e' l'elenco (o il suo Excel). Nessuna azione che modifichi
+		// Solo lettura: l'unica cosa che si puo' chiedere e' l'elenco. Nessuna azione che modifichi
 		// qualcosa e quindi nessun bisogno del controllo di sessione.
-		if ( ! in_array( $action, array( 'lista', 'xlsx' ), true ) ) {
+		if ( ! in_array( $action, array( 'lista' ), true ) ) {
 			$action = '';
 		}
 	} elseif ( 'POST' === $_SERVER['REQUEST_METHOD'] && ! wp_verify_nonce( tmk_conv_team_post( '_wpnonce' ), 'tmk_team_read' ) ) {
@@ -450,11 +428,6 @@ add_action( 'template_redirect', static function () {
 		$filters['al']    = '';
 	}
 	$page = max( 1, (int) tmk_conv_team_post( 'pagina' ) );
-	if ( 'xlsx' === $action ) {
-		require_once __DIR__ . '/conventions-team-xlsx.php';
-		tmk_conv_team_xlsx( tmk_conv_team_export_sheets( $filters ) );
-		exit;
-	}
 	list( $rows, $total, $page ) = tmk_conv_team_query( $filters, $page );
 	header( 'Content-Type: text/html; charset=UTF-8' );
 	if ( 'lista' === $action ) {
