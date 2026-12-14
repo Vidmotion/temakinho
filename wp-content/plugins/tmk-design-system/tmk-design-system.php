@@ -107,6 +107,8 @@ require_once TMK_DS_PATH . 'inc/conventions-registry.php';
 require_once TMK_DS_PATH . 'inc/conventions-team.php';
 require_once TMK_DS_PATH . 'inc/conventions-mail.php';
 require_once TMK_DS_PATH . 'inc/conventions-decisions.php';
+// Footer: pulsante «Vuoi convenzionare la tua azienda con noi?» aggiunto dal codice (il footer Elementor non e' in Git).
+require_once TMK_DS_PATH . 'inc/footer-convention-link.php';
 // Plugin Brevo: nessuna identificazione degli account WordPress (login, pagine viste da collegati).
 require_once TMK_DS_PATH . 'inc/brevo-login-tracking.php';
 // PATCH 1 (D-29): /lavora-con-noi/ + /lavora-con-noi/{slug}/ moved to Elementor.
