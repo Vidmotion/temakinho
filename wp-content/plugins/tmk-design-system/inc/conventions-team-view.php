@@ -14,12 +14,7 @@ $tmk_decide = tmk_conv_can_decide();
 $tmk_pending = $tmk_decide ? (int) tmk_conv_decisions_pending_count() : 0;
 $tmk_link_mode = ! empty( $GLOBALS['tmk_conv_link_view'] ); // consultazione dal link riservato: niente account, niente uscita
 // Quante voci ha ogni stato (con gli altri filtri applicati), cosi' si vede subito che il registro non e' una riga sola.
-$tmk_counts = array();
-if ( $tmk_decide ) {
-	foreach ( array( 'in_attesa', 'attive', 'rifiutate', 'precedenti', 'tutte' ) as $tmk_st ) {
-		$tmk_counts[ $tmk_st ] = (int) tmk_conv_team_query( array_merge( $filters, array( 'stato' => $tmk_st ) ), 1 )[1];
-	}
-}
+$tmk_counts = tmk_conv_team_counts( $filters );
 $tmk_logo = function_exists( 'tmk_get_logo_svg_markup' ) ? tmk_get_logo_svg_markup() : '';
 ?>
 <!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Registro convenzioni · Temakinho</title>
@@ -94,7 +89,7 @@ $tmk_logo = function_exists( 'tmk_get_logo_svg_markup' ) ? tmk_get_logo_svg_mark
 	</div>
 </fieldset><?php endif; ?>
 <div class="tmk-team-filters__actions">
-	<button class="tmk-cta tmk-cta--secondary">Cerca</button>
+	<button class="tmk-cta tmk-cta--secondary tmk-team-search-btn">Cerca</button>
 	<a class="tmk-team-reset" href="<?php echo esc_url( tmk_conv_team_url() ); ?>">Azzera i filtri</a>
 	<button class="tmk-cta tmk-cta--secondary tmk-team-filters__export" type="submit" name="azione" value="xlsx">Scarica Excel</button>
 </div>
@@ -107,27 +102,81 @@ $tmk_logo = function_exists( 'tmk_get_logo_svg_markup' ) ? tmk_get_logo_svg_mark
 <script>
 (() => {
  const form = document.querySelector('#filters'), results = document.querySelector('#results'), state = document.querySelector('#state');
- const applied = new FormData(form);
- applied.set('pagina',<?php echo (int) $page; ?>);
- applied.set('azione','lista');
- let pending = false;
- async function refresh() {
-   if (pending || document.hidden || results.contains(document.activeElement)) return;
-   pending = true;
+ let page = <?php echo (int) $page; ?>, seq = 0, ctrl = null, timer = null;
+ form.classList.add('is-live'); // la ricerca parte da sola: il pulsante «Cerca» resta solo come ripiego senza JavaScript
+ const stamp = () => new Date().toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Rome'});
+ function paint(html) {
+   const left = results.querySelector('.scroll')?.scrollLeft || 0;
+   results.innerHTML = html;
+   const table = results.querySelector('.scroll');
+   if (table) table.scrollLeft = left;
+   const box = results.querySelector('[data-tmk-counts]');
+   if (box) {
+     try {
+       const counts = JSON.parse(box.dataset.tmkCounts);
+       form.querySelectorAll('input[name=stato]').forEach(r => {
+         const n = r.parentElement.querySelector('.tmk-team-chip__n');
+         if (n && r.value in counts) n.textContent = counts[r.value];
+       });
+     } catch {}
+     box.remove();
+   }
+   const nav = results.querySelector('.tmk-team-pages span');
+   page = nav ? parseInt((nav.textContent.match(/Pagina (\d+)/) || [])[1], 10) || 1 : 1;
+ }
+ async function refresh({ reset = false, quiet = false } = {}) {
+   if (reset) page = 1;
+   if (quiet && (document.hidden || results.contains(document.activeElement))) return;
+   const data = new FormData(form);
+   data.set('azione','lista');
+   data.set('pagina',page);
+   if (ctrl) ctrl.abort(); // vale sempre l'ultima richiesta: scrivendo in fretta non arrivano risposte vecchie
+   ctrl = new AbortController();
+   const mine = ++seq;
+   results.setAttribute('aria-busy','true');
    try {
-     const response = await fetch(form.action,{method:'POST',body:applied,cache:'no-store',redirect:'error'});
+     const response = await fetch(form.action,{method:'POST',body:data,cache:'no-store',redirect:'error',signal:ctrl.signal});
      if (!response.ok) throw Error();
      const html = await response.text();
-     if (!results.contains(document.activeElement)) {
-       const left = results.querySelector('.scroll')?.scrollLeft || 0;
-       results.innerHTML = html;
-       const table = results.querySelector('.scroll');
-       if (table) table.scrollLeft = left;
-     }
-     state.textContent = 'Aggiornato alle ' + new Date().toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Rome'}) + '.';
-   } catch { state.textContent = 'Aggiornamento sospeso. Riapri il registro per riconnetterti.'; }
-   finally { pending = false; }
+     if (mine !== seq) return;
+     paint(html);
+     const found = results.querySelector('.tmk-team-meta')?.textContent.replace(/\s+·.*$/,'').trim();
+     state.textContent = (found ? found + ' · ' : '') + 'aggiornato alle ' + stamp() + '.';
+   } catch (e) {
+     if (e.name !== 'AbortError') state.textContent = 'Aggiornamento sospeso. Riapri il registro per riconnetterti.';
+   } finally {
+     if (mine === seq) results.removeAttribute('aria-busy');
+   }
  }
+ // Scrivendo: aggiorna dopo una breve pausa. Scegliendo città, stato o date: subito.
+ form.addEventListener('input', e => {
+   if (!e.target.matches('input[type=search]')) return;
+   clearTimeout(timer);
+   timer = setTimeout(() => refresh({reset:true}), 250);
+ });
+ form.addEventListener('change', e => {
+   if (e.target.matches('input[type=search]')) return;
+   clearTimeout(timer);
+   refresh({reset:true});
+ });
+ // Invio nel campo di ricerca e pulsanti «Precedente / Successiva»: restano nella pagina. L'Excel e' un vero scaricamento.
+ form.addEventListener('submit', e => {
+   const s = e.submitter;
+   if (s && s.name === 'azione' && s.value === 'xlsx') return;
+   e.preventDefault();
+   page = s && s.name === 'pagina' ? parseInt(s.value,10) || 1 : 1;
+   clearTimeout(timer);
+   refresh();
+ });
+ document.querySelector('.tmk-team-reset')?.addEventListener('click', e => {
+   e.preventDefault();
+   form.querySelectorAll('input[type=search],input[type=date]').forEach(i => { i.value = ''; });
+   form.querySelectorAll('input[type=checkbox]').forEach(i => { i.checked = false; });
+   const all = form.querySelector('input[name=stato][value=tutte]');
+   if (all) all.checked = true;
+   clearTimeout(timer);
+   refresh({reset:true});
+ });
  const copy = document.querySelector('#share-copy'), url = document.querySelector('#share-url');
  if (copy && url) {
    url.addEventListener('focus', () => url.select());
@@ -145,7 +194,7 @@ $tmk_logo = function_exists( 'tmk_get_logo_svg_markup' ) ? tmk_get_logo_svg_mark
    const msg = e.submitter && e.submitter.dataset.confirm;
    if (msg && !window.confirm(msg)) e.preventDefault();
  });
- setInterval(refresh,30000);
- document.addEventListener('visibilitychange',refresh);
+ setInterval(() => refresh({quiet:true}),30000);
+ document.addEventListener('visibilitychange',() => refresh({quiet:true}));
 })();
 </script></body></html>

@@ -250,6 +250,18 @@ function tmk_conv_team_query( $filters, $page, $export = false ) {
 	return array( $rows, $total, $page );
 }
 
+/** Numero di voci per ogni stato, con gli altri filtri applicati. Solo per chi decide (chi consulta ha un solo stato). */
+function tmk_conv_team_counts( array $filters ) {
+	$counts = array();
+	if ( ! tmk_conv_can_decide() ) {
+		return $counts;
+	}
+	foreach ( array( 'in_attesa', 'attive', 'rifiutate', 'precedenti', 'tutte' ) as $stato ) {
+		$counts[ $stato ] = (int) tmk_conv_team_query( array_merge( $filters, array( 'stato' => $stato ) ), 1 )[1];
+	}
+	return $counts;
+}
+
 /**
  * Ordine delle colonne a schermo: prima chi e' (azienda) e a che punto e' (stato), poi i dettagli.
  * L'esportazione Excel usa invece tmk_conv_team_fields() cosi' com'e': non cambia.
@@ -441,6 +453,10 @@ add_action( 'template_redirect', static function () {
 	header( 'Content-Type: text/html; charset=UTF-8' );
 	if ( 'lista' === $action ) {
 		tmk_conv_team_table( $rows, $total, $page );
+		// Aggiornamento dal vivo: insieme all'elenco arrivano i numeri aggiornati accanto a ogni stato.
+		if ( tmk_conv_can_decide() ) {
+			echo '<div hidden data-tmk-counts="' . esc_attr( wp_json_encode( tmk_conv_team_counts( $filters ) ) ) . '"></div>';
+		}
 		exit;
 	}
 	require __DIR__ . '/conventions-team-view.php';
