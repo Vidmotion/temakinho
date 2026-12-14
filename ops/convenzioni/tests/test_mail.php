@@ -66,6 +66,20 @@ $evil = tmk_conv_mail_accepted_html( array( '<script>alert(1)</script>' ), $ts )
 check( 'accettata: citta con HTML viene neutralizzata', false === strpos( $evil, '<script>alert' ) );
 check( 'accettata: senza citta ricade su testo generico', false !== strpos( tmk_conv_mail_accepted_html( array(), $ts ), 'nei nostri ristoranti.' ) );
 
+// Immagini incorporate: i file esistono e, all'invio, ogni src diventa un riferimento cid:
+foreach ( tmk_conv_mail_images() as $key => $file ) {
+	check( 'immagine presente su disco: ' . $file, is_readable( tmk_conv_mail_image_path( $key ) ) );
+}
+$GLOBALS['tmk_conv_mail_inline'] = true;
+$inl = tmk_conv_mail_accepted_html( array( 'Milano' ), $ts );
+$inl_no = tmk_conv_mail_rejected_html();
+$GLOBALS['tmk_conv_mail_inline'] = false;
+check( 'accettata inline: nessuna immagine esterna', ! preg_match( '/<img[^>]+src="https?:/', $inl ) );
+check( 'accettata inline: ogni immagine e un cid', 6 === preg_match_all( '/<img[^>]+src="cid:tmk-[a-z_0-9]+"/', $inl ) );
+check( 'rifiutata inline: solo il logo', 1 === preg_match_all( '/src="cid:tmk-logo"/', $inl_no ) && ! preg_match( '/<img[^>]+src="https?:/', $inl_no ) );
+check( 'accettata: ogni immagine ha un alt', 0 === preg_match( '/<img(?![^>]*alt=")/', $html ) );
+check( 'accettata: i titoli-immagine riportano il testo nell alt', false !== strpos( $html, 'alt="AVETE IL 15% DI SCONTO* DA TEMAKINHO. USATELO!"' ) && false !== strpos( $html, 'alt="–15% SUL MENU ALLA CARTA*"' ) );
+
 // Email di rifiuto: testo del cliente
 $no = tmk_conv_mail_rejected_html();
 foreach ( array( 'Ciao,', 'Grazie per il tuo interesse nelle convenzioni aziendali Temakinho!', 'Abbiamo valutato la tua richiesta, ma al momento non ci è possibile attivare una convenzione per la tua azienda.', 'Speriamo comunque di poterti accogliere presto nei nostri ristoranti e di condividere con te tutta l’energia e i sapori di Temakinho.', 'A presto,<br>Il Team Temakinho' ) as $needle ) {
