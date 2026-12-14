@@ -49,3 +49,10 @@ Procedure: `ops/cv-access/RUNBOOK.md`. Prove: `ops/cv-access/tests/` (staging) e
 - Limite upload PHP 2 MB contro i 5 MB dichiarati dal form candidature.
 - Repository GitHub pubblico (DEPLOYMENT.md lo dava per privato).
 - Export CSV di Elementor: le virgolette dentro un valore arrivano come `\"` nel registro (solo LibreOffice provato; Excel non disponibile).
+
+### 14/12/2026 — grafica del registro allineata al sito
+- Il registro (`/area-team/convenzioni/`) usa ora gli stessi token e componenti del sito: `css/tokens/*`, `css/base/base.css`, `components/cta.css`, `components/form.css` più il nuovo `css/pages/team-registry.css`. Nessun colore, font o raggio scritto a mano.
+- Testata col logo del sito (se la libreria media non lo trova, mostra la scritta Temakinho in Londrina), titolo in Londrina 900, numero delle richieste in attesa in evidenza, filtri in un pannello, etichette di stato con testo e puntino.
+- Tabella: l'azienda è la prima colonna, le azioni chiudono la riga e restano visibili anche scorrendo di lato. Sotto i 760px ogni riga è una scheda.
+- Verificato: contrasti ≥ 4,5:1 su tutti i testi (etichette di stato ≥ 6,8:1), focus da tastiera, salto al contenuto, nessuno scorrimento orizzontale a 375/768/1440; test mail 49/49 e Playground superati.
+- Non verificato: il logo vero del sito (nel sito di prova manca l'allegato) e Elementor/MySQL reali.

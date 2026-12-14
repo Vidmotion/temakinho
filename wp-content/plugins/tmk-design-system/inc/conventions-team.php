@@ -183,29 +183,46 @@ function tmk_conv_team_query( $filters, $page, $export = false ) {
 	return array( $rows, $total, $page );
 }
 
+/**
+ * Ordine delle colonne a schermo: prima chi e' (azienda) e a che punto e' (stato), poi i dettagli.
+ * L'esportazione Excel usa invece tmk_conv_team_fields() cosi' com'e': non cambia.
+ */
+function tmk_conv_team_display_fields() {
+	$fields = tmk_conv_team_fields();
+	$order  = array( 'azienda', 'stato', 'citta', 'created', 'decisione', 'email', 'dipendenti', 'settore', 'sito_web', 'source', 'id_richiesta', 'privacy', 'excel_total', 'mail' );
+	$out    = array();
+	foreach ( $order as $key ) {
+		if ( isset( $fields[ $key ] ) ) {
+			$out[ $key ] = $fields[ $key ];
+		}
+	}
+	return $out + $fields; // rete di sicurezza: un campo nuovo non sparisce dalla tabella
+}
+
 function tmk_conv_team_table( $rows, $total, $page ) {
-	$pages = max( 1, (int) ceil( $total / 50 ) );
+	$pages     = max( 1, (int) ceil( $total / 50 ) );
+	$can_decide = tmk_conv_can_decide();
+	$columns   = tmk_conv_team_display_fields();
 	?>
-	<?php $can_decide = tmk_conv_can_decide(); ?>
-	<p><strong><?php echo esc_html( $total ); ?></strong> voci · Dalla più recente, seguite dalle voci senza data</p>
+	<p class="tmk-team-meta"><strong><?php echo esc_html( $total ); ?></strong> <?php echo 1 === (int) $total ? 'richiesta' : 'richieste'; ?> · dalla più recente, poi quelle senza data</p>
 	<?php if ( $rows ) : ?>
-	<div class="scroll" tabindex="0" aria-label="Tabella richieste"><table><thead><tr>
-	<?php if ( $can_decide ) : ?><th scope="col">Azioni</th><?php endif; ?>
-	<?php foreach ( tmk_conv_team_fields() as $label ) : ?><th scope="col"><?php echo esc_html( $label ); ?></th><?php endforeach; ?>
+	<div class="scroll" tabindex="0" role="region" aria-label="Tabella richieste"><table class="tmk-team-table" role="table"><thead><tr role="row">
+	<?php foreach ( $columns as $label ) : ?><th scope="col" role="columnheader"><?php echo esc_html( $label ); ?></th><?php endforeach; ?>
+	<?php if ( $can_decide ) : ?><th scope="col" role="columnheader" class="col-actions">Azioni</th><?php endif; ?>
 	</tr></thead><tbody>
-	<?php foreach ( $rows as $row ) : ?><tr><?php if ( $can_decide ) : ?><td><?php tmk_conv_team_actions( $row ); ?></td><?php endif; ?><?php foreach ( tmk_conv_team_fields() as $key => $label ) : ?><td><?php
+	<?php foreach ( $rows as $row ) : ?><tr role="row"><?php foreach ( $columns as $key => $label ) : ?><td role="cell" data-key="<?php echo esc_attr( $key ); ?>" data-label="<?php echo esc_attr( $label ); ?>"><?php
 		if ( 'stato' === $key ) {
 			echo '<span class="st st-' . esc_attr( $row['stato_raw'] ?? '' ) . '">' . esc_html( $row[ $key ] ?? '' ) . '</span>';
 		} else {
 			echo esc_html( $row[ $key ] ?? '' );
 		}
-	?></td><?php endforeach; ?>
+	?></td><?php endforeach; ?><?php if ( $can_decide ) : ?><td role="cell" class="col-actions" data-key="azioni" data-label="Azioni"><?php tmk_conv_team_actions( $row ); ?></td><?php endif; ?>
 	</tr><?php endforeach; ?>
 	</tbody></table></div>
-	<?php else : ?><p>Nessuna richiesta corrisponde ai filtri selezionati.</p><?php endif; ?>
-	<?php if ( $pages > 1 ) : ?><nav aria-label="Pagine"><?php if ( $page > 1 ) : ?><button form="filters" name="pagina" value="<?php echo (int) $page - 1; ?>">Precedente</button><?php endif; ?>
-	Pagina <?php echo (int) $page; ?> di <?php echo (int) $pages; ?>
-	<?php if ( $page < $pages ) : ?><button form="filters" name="pagina" value="<?php echo (int) $page + 1; ?>">Successiva</button><?php endif; ?></nav><?php endif; ?>
+	<?php else : ?><p class="tmk-team-empty"><strong>Nessuna richiesta</strong>Nessun risultato con questi filtri. Prova ad allargare le date o ad azzerarli.</p><?php endif; ?>
+	<?php if ( $pages > 1 ) : ?><nav class="tmk-team-pages" aria-label="Pagine"><?php if ( $page > 1 ) : ?><button class="tmk-cta tmk-cta--secondary tmk-cta--sm" form="filters" name="pagina" value="<?php echo (int) $page - 1; ?>">Precedente</button><?php endif; ?>
+	<span>Pagina <?php echo (int) $page; ?> di <?php echo (int) $pages; ?></span>
+	<?php if ( $page < $pages ) : ?><button class="tmk-cta tmk-cta--secondary tmk-cta--sm" form="filters" name="pagina" value="<?php echo (int) $page + 1; ?>">Successiva</button><?php endif; ?></nav><?php endif; ?>
 	<?php
 }
 

@@ -220,13 +220,13 @@ function tmk_conv_team_actions( $row ) {
 	if ( in_array( $status, array( 'pending', 'legacy' ), true ) ) {
 		$extra = 'legacy' === $status ? ' Era già stata gestita prima del nuovo flusso: l’email partirà comunque.' : '';
 		echo '<form class="act" method="post" action="' . $url . '">' . $fields . '<input type="hidden" name="azione" value="decidi">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-		echo '<button class="primary" name="decisione" value="accetta" data-confirm="' . esc_attr( 'Accettare la convenzione di «' . $name . '»? Parte subito l’email di conferma all’azienda.' . $extra ) . '">Accetta</button>';
-		echo '<button name="decisione" value="rifiuta" data-confirm="' . esc_attr( 'Rifiutare la richiesta di «' . $name . '»? Parte subito l’email di rifiuto all’azienda.' . $extra ) . '">Rifiuta</button></form>';
+		echo '<button class="tmk-cta tmk-cta--primary tmk-cta--sm" name="decisione" value="accetta" data-confirm="' . esc_attr( 'Accettare la convenzione di «' . $name . '»? Parte subito l’email di conferma all’azienda.' . $extra ) . '">Accetta</button>';
+		echo '<button class="tmk-cta tmk-cta--secondary tmk-cta--sm" name="decisione" value="rifiuta" data-confirm="' . esc_attr( 'Rifiutare la richiesta di «' . $name . '»? Parte subito l’email di rifiuto all’azienda.' . $extra ) . '">Rifiuta</button></form>';
 		return;
 	}
 	if ( in_array( $status, array( 'accepted', 'rejected' ), true ) && in_array( $row['mail_raw'] ?? '', array( 'failed', 'pending' ), true ) ) {
 		echo '<form class="act" method="post" action="' . $url . '">' . $fields . '<input type="hidden" name="azione" value="reinvia">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-		echo '<button data-confirm="' . esc_attr( 'Rimandare l’email di esito a «' . $name . '»?' ) . '">Reinvia email</button></form>';
+		echo '<button class="tmk-cta tmk-cta--secondary tmk-cta--sm" data-confirm="' . esc_attr( 'Rimandare l’email di esito a «' . $name . '»?' ) . '">Reinvia email</button></form>';
 	}
 }
 
