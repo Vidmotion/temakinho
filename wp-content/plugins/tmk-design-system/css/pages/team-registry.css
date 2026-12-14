@@ -84,7 +84,8 @@ body.tmk-team{background:var(--color-surface);color:var(--color-text-primary)}
 .tmk-team-table tbody tr:last-child td{border-block-end:0}
 .tmk-team-table td{max-width:36ch;overflow-wrap:break-word}
 /* Email, sito e date restano su una riga: meglio scorrere di lato che leggere un indirizzo spezzato. */
-.tmk-team-table td[data-key="email"],.tmk-team-table td[data-key="sito_web"],.tmk-team-table td[data-key="created"],.tmk-team-table td[data-key="decisione"],.tmk-team-table td[data-key="id_richiesta"]{white-space:nowrap}
+.tmk-team-table td[data-key="email"],.tmk-team-table td[data-key="sito_web"],.tmk-team-table td[data-key="created"],.tmk-team-table td[data-key="decisione"],.tmk-team-table td[data-key="id_richiesta"]{white-space:nowrap;max-width:none}
+/* Una cella che non va a capo deve allargare la colonna, non uscirne e finire sopra la colonna accanto. */
 .tmk-team-table tbody tr:hover td{background:var(--color-surface)}
 /* Cella vuota: un trattino, cosi' una riga senza data non sembra rotta. */
 .tmk-team-table td:empty::after{content:"–";color:var(--tatami-600)}
@@ -187,4 +188,3 @@ form.act .tmk-cta{min-height:var(--space-7);padding-inline:var(--space-4)}
 /* Ricerca dal vivo: il pulsante «Cerca» serve solo se il JavaScript non c'e'; mentre carica l'elenco si attenua appena. */
 .tmk-team-filters.is-live .tmk-team-search-btn{display:none}
 #results[aria-busy="true"]{opacity:.6;transition:opacity var(--motion-feedback) ease-out}
-
