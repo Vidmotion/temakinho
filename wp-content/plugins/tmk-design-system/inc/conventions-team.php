@@ -245,7 +245,13 @@ function tmk_conv_team_export_sheets( array $filters ) {
 function tmk_conv_team_table( $rows, $total, $page ) {
 	$pages     = max( 1, (int) ceil( $total / 50 ) );
 	$can_decide = tmk_conv_can_decide();
-	$columns   = tmk_conv_team_display_fields();
+	$all       = tmk_conv_team_display_fields();
+	// A schermo le colonne di tutti i giorni; il resto (settore, sito, origine, ID, privacy...) sta in «Altri dati»
+	// sotto il nome dell'azienda: tutto resta consultabile, ma la tabella entra nello schermo senza scorrere di lato.
+	// L'Excel invece ha tutte le colonne.
+	$main_keys = array( 'azienda', 'stato', 'citta', 'created', 'decisione', 'email', 'dipendenti' );
+	$columns   = array_intersect_key( $all, array_flip( $main_keys ) );
+	$more      = array_diff_key( $all, $columns );
 	?>
 	<p class="tmk-team-meta"><strong><?php echo esc_html( $total ); ?></strong> <?php echo 1 === (int) $total ? 'richiesta' : 'richieste'; ?> · dalla più recente, poi quelle senza data</p>
 	<?php if ( $rows ) : ?>
@@ -258,6 +264,22 @@ function tmk_conv_team_table( $rows, $total, $page ) {
 			echo '<span class="st st-' . esc_attr( $row['stato_raw'] ?? '' ) . '">' . esc_html( $row[ $key ] ?? '' ) . '</span>';
 		} else {
 			echo esc_html( $row[ $key ] ?? '' );
+		}
+		if ( 'azienda' === $key ) {
+			$extra = array();
+			foreach ( $more as $mkey => $mlabel ) {
+				$val = trim( (string) ( $row[ $mkey ] ?? '' ) );
+				if ( '' !== $val ) {
+					$extra[ $mlabel ] = $val;
+				}
+			}
+			if ( $extra ) {
+				echo '<details class="tmk-team-more"><summary>Altri dati</summary><dl>';
+				foreach ( $extra as $mlabel => $val ) {
+					echo '<dt>' . esc_html( $mlabel ) . '</dt><dd>' . esc_html( $val ) . '</dd>';
+				}
+				echo '</dl></details>';
+			}
 		}
 	?></td><?php endforeach; ?><?php if ( $can_decide ) : ?><td role="cell" class="col-actions" data-key="azioni" data-label="Azioni"><?php tmk_conv_team_actions( $row ); ?></td><?php endif; ?>
 	</tr><?php endforeach; ?>

@@ -1,17 +1,18 @@
 <?php
 /**
- * Footer — pulsante «Vuoi convenzionare la tua azienda con noi?» (convenzioni aziendali, punto 1 della richiesta).
+ * Footer — voce «Vuoi convenzionare la tua azienda con noi?» (convenzioni aziendali, punto 1 della richiesta).
  *
  * Il footer del sito e' un template Elementor (#27): vive nel database, non in Git, e un merge non lo
- * porterebbe in produzione. Questo modulo aggiunge il pulsante dal codice, cosi' viaggia con il plugin e
+ * porterebbe in produzione. Questo modulo aggiunge la voce dal codice, cosi' viaggia con il plugin e
  * compare ovunque compaia quel footer, senza ritoccare il template a mano ambiente per ambiente.
  *
- * Aggancio: in coda al widget elenco link della colonna «Il mondo TMK» (id elemento `tmkft050l`, quello di
- * «Lavora con Noi»). Se un domani il template cambia e quell'id sparisce, il pulsante semplicemente non esce
- * (nessun errore): si aggiorna la costante o si sposta il pulsante dentro Elementor.
+ * Aggancio: in fondo all'elenco di link della colonna «Il mondo TMK» (id elemento `tmkft050l`, quello di
+ * «Lavora con Noi»). E' una voce come le altre: stessa struttura, quindi stesso carattere, colore,
+ * allineamento e passo dell'elenco, senza stile proprio. Se un domani il template cambia e quell'id
+ * sparisce, la voce semplicemente non esce (nessun errore).
  *
- * Spegnerlo: `add_filter( 'tmk_footer_convention_link', '__return_false' );`
- * Cambiare colonna: filtro `tmk_footer_convention_link_widget` (id del widget che lo ospita).
+ * Spegnerla: `add_filter( 'tmk_footer_convention_link', '__return_false' );`
+ * Cambiare colonna: filtro `tmk_footer_convention_link_widget` (id del widget che la ospita).
  *
  * @package TMK_Design_System
  */
@@ -23,10 +24,13 @@ function tmk_footer_convention_url() {
 	return (string) apply_filters( 'tmk_footer_convention_link_url', home_url( '/convenzioni-aziendali/' ) );
 }
 
-/** Markup del pulsante: un solo collegamento, nessuno script. */
+/**
+ * Voce dell'elenco: stessa struttura delle altre voci del footer (`li.elementor-icon-list-item`), cosi'
+ * eredita da sola carattere, colore, interlinea e comportamento al passaggio del mouse.
+ */
 function tmk_footer_convention_link_html() {
-	return '<a class="tmk-footer-cta" href="' . esc_url( tmk_footer_convention_url() ) . '">'
-		. esc_html__( 'Vuoi convenzionare la tua azienda con noi?', 'tmk-design-system' ) . '</a>';
+	return '<li class="elementor-icon-list-item tmk-footer-convention"><a href="' . esc_url( tmk_footer_convention_url() ) . '">'
+		. '<span class="elementor-icon-list-text">' . esc_html__( 'Vuoi convenzionare la tua azienda con noi?', 'tmk-design-system' ) . '</span></a></li>';
 }
 
 add_filter(
@@ -47,8 +51,13 @@ add_filter(
 		if ( $done ) {
 			return $content;
 		}
+		// In fondo all'elenco, dentro il <ul>. Se la struttura cambia e non c'e' un <ul>, meglio nessuna voce.
+		$pos = strripos( $content, '</ul>' );
+		if ( false === $pos ) {
+			return $content;
+		}
 		$done = true;
-		return $content . tmk_footer_convention_link_html();
+		return substr( $content, 0, $pos ) . tmk_footer_convention_link_html() . substr( $content, $pos );
 	},
 	10,
 	2
@@ -56,14 +65,14 @@ add_filter(
 
 /**
  * Elementor conserva il codice HTML gia' compilato dei widget (cache degli elementi) e, quando lo trova,
- * non passa piu' dal filtro qui sopra: il footer gia' in cache non mostrerebbe il pulsante fino alla scadenza
+ * non passa piu' dal filtro qui sopra: il footer gia' in cache non mostrerebbe la voce fino alla scadenza
  * della cache. Alla prima richiesta dopo il rilascio la svuotiamo una volta sola; il numero in coda al
- * nome serve per ripeterlo, se un giorno il pulsante cambia.
+ * nome serve per ripeterlo, se un giorno la voce cambia.
  */
 add_action(
 	'init',
 	static function () {
-		$marker = 'tmk_footer_convention_link_cache_1';
+		$marker = 'tmk_footer_convention_link_cache_2';
 		if ( get_option( $marker ) || ! class_exists( '\Elementor\Plugin' ) ) {
 			return;
 		}

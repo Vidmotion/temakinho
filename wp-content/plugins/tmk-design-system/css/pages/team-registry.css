@@ -79,8 +79,8 @@ body.tmk-team{background:var(--color-surface);color:var(--color-text-primary)}
 .scroll:focus-visible{outline:var(--focus-ring);outline-offset:var(--focus-ring-offset)}
 
 .tmk-team-table{width:100%;border-collapse:separate;border-spacing:0;text-align:start;font-size:var(--text-body-small);line-height:var(--leading-body-small)}
-.tmk-team-table th,.tmk-team-table td{padding:var(--space-4);border-block-end:1px solid var(--color-border-default);vertical-align:top;text-align:start}
-.tmk-team-table thead th{position:sticky;inset-block-start:0;z-index:1;background:var(--color-surface-sunken);color:var(--color-text-secondary);font-weight:var(--weight-structure-bold);white-space:nowrap}
+.tmk-team-table th,.tmk-team-table td{padding:var(--space-4) var(--space-3);border-block-end:1px solid var(--color-border-default);vertical-align:top;text-align:start}
+.tmk-team-table thead th{position:sticky;inset-block-start:0;z-index:1;background:var(--color-surface-sunken);color:var(--color-text-secondary);font-weight:var(--weight-structure-bold);line-height:var(--leading-meta,1.4);vertical-align:bottom}
 .tmk-team-table tbody tr:last-child td{border-block-end:0}
 .tmk-team-table td{max-width:36ch;overflow-wrap:break-word}
 /* Email, sito e date restano su una riga: meglio scorrere di lato che leggere un indirizzo spezzato. */
@@ -155,3 +155,18 @@ form.act .tmk-cta{min-height:var(--space-7);padding-inline:var(--space-4)}
 
 /* 1.25.0 — nota sull'Excel (solo per chi decide): una riga sotto i filtri, sull'intera larghezza. */
 .tmk-team-export-note{grid-column:1 / -1;margin:0;font-size:var(--text-body-small);line-height:var(--leading-meta,1.5)}
+
+/* «Altri dati»: le colonne di consultazione occasionale stanno sotto il nome dell'azienda, aperte a richiesta. */
+.tmk-team-more{margin-block-start:var(--space-2);font-weight:var(--weight-structure)}
+.tmk-team-more summary{cursor:pointer;display:inline-block;padding-block:var(--space-1);font-size:var(--text-caption);font-weight:var(--weight-structure-medium);color:var(--color-action-primary-hover);text-decoration:underline;text-underline-offset:3px}
+.tmk-team-more summary:focus-visible{outline:var(--focus-ring);outline-offset:var(--focus-ring-offset)}
+.tmk-team-more dl{margin:var(--space-2) 0 0;display:grid;grid-template-columns:max-content minmax(0,1fr);gap:var(--space-1) var(--space-3);font-size:var(--text-caption);line-height:var(--leading-meta,1.4)}
+.tmk-team-more dt{color:var(--color-text-secondary)}
+.tmk-team-more dd{margin:0;color:var(--color-text-primary);font-weight:var(--weight-structure);overflow-wrap:anywhere}
+
+/* Schermi da portatile piccolo: l'email puo' andare a capo (anche a meta') pur di non far scorrere la tabella,
+   cosi' nessuna colonna finisce nascosta sotto le azioni. */
+@media (min-width:760px) and (max-width:1199px){
+	.tmk-team-table td[data-key="email"]{white-space:normal;overflow-wrap:anywhere}
+	.tmk-team-table td[data-key="created"],.tmk-team-table td[data-key="decisione"]{white-space:normal}
+}

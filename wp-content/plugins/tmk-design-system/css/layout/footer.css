@@ -29,14 +29,3 @@
    by 10px per row, which is the honest cost of a usable target and is absorbed by the Footer's
    own generous vertical space. */
 .tmk-footer__col a,.tmk-footer__social a,.tmk-footer__legal a{display:inline-block;padding-block:5px}
-
-/* 1.25.0 - pulsante «Vuoi convenzionare la tua azienda con noi?» (inc/footer-convention-link.php).
-   Stessa grammatica dei pulsanti del sito, misurata sul sito pubblicato: carattere della voce (Londrina Solid,
-   peso morbido), maiuscolo, spaziatura 0.04em, angoli --radius-soft e 15px come il «PRENOTA ORA» del menu
-   (kit Custom CSS, #tmk-header .elementor-button); bordo chiaro su fondo scuro come l'«Iscriviti» della
-   newsletter. Secondario e non arancione: l'unica azione primaria della schermata resta il PRENOTA ORA.
-   Solo token. Bersaglio >= 44px (WCAG 2.2, 2.5.8); su telefono occupa la riga intera. */
-.tmk-footer-cta{display:inline-flex;align-items:center;justify-content:center;min-height:44px;margin-top:var(--space-4);padding:var(--space-3) var(--space-5);border:1.5px solid var(--tatami-50);border-radius:var(--radius-soft);background:transparent;color:var(--tatami-50);font-family:var(--font-voice);font-size:0.9375rem;font-weight:var(--weight-voice-soft);letter-spacing:0.04em;line-height:1.2;text-transform:uppercase;text-align:center;text-decoration:none;transition:background var(--motion-feedback) var(--ease-out),transform var(--motion-feedback) var(--ease-out)}
-.tmk-footer-cta:hover{background:rgba(253,251,245,0.1);text-decoration:none}
-.tmk-footer-cta:active{background:rgba(253,251,245,0.16);transform:scale(0.98)}
-@media (max-width:599px){.tmk-footer-cta{display:flex;width:100%}}
