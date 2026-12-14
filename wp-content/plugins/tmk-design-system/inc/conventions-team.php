@@ -223,6 +223,25 @@ function tmk_conv_team_display_fields() {
 	return $out + $fields; // rete di sicurezza: un campo nuovo non sparisce dalla tabella
 }
 
+/**
+ * 1.25.0 — fogli dell'Excel. Il primo, "Convenzioni", rispecchia il registro: le convenzioni attive, con le
+ * stesse colonne e nello stesso ordine che si vedono a schermo. Solo per chi decide c'e' anche "Rifiutate",
+ * un foglio NASCOSTO con lo storico dei rifiuti: non si vede tra le schede e chi consulta non lo riceve affatto
+ * (non e' una questione di nasconderlo: nel suo file non esiste). Ricerca, date e citta' scelte nei filtri si
+ * applicano a entrambi i fogli; lo stato no, perche' ogni foglio ha il proprio.
+ */
+function tmk_conv_team_export_sheets( array $filters ) {
+	$fields = tmk_conv_team_display_fields();
+	$active = array_merge( $filters, array( 'stato' => 'attive' ) );
+	list( $rows ) = tmk_conv_team_query( $active, 1, true );
+	$sheets = array( array( 'name' => 'Convenzioni', 'fields' => $fields, 'rows' => $rows ) );
+	if ( tmk_conv_can_decide() ) {
+		list( $rejected ) = tmk_conv_team_query( array_merge( $filters, array( 'stato' => 'rifiutate' ) ), 1, true );
+		$sheets[] = array( 'name' => 'Rifiutate', 'fields' => $fields, 'rows' => $rejected, 'hidden' => true );
+	}
+	return $sheets;
+}
+
 function tmk_conv_team_table( $rows, $total, $page ) {
 	$pages     = max( 1, (int) ceil( $total / 50 ) );
 	$can_decide = tmk_conv_can_decide();
@@ -249,6 +268,20 @@ function tmk_conv_team_table( $rows, $total, $page ) {
 	<?php if ( $page < $pages ) : ?><button class="tmk-cta tmk-cta--secondary tmk-cta--sm" form="filters" name="pagina" value="<?php echo (int) $page + 1; ?>">Successiva</button><?php endif; ?></nav><?php endif; ?>
 	<?php
 }
+
+/**
+ * 1.25.0 — indirizzo corto per chi lavora nei ristoranti: /area-team/ porta al registro (e, se non c'e'
+ * ancora una sessione, prima al login). Cosi' basta ricordare o salvare un solo indirizzo.
+ */
+add_action( 'template_redirect', static function () {
+	$path = untrailingslashit( (string) wp_parse_url( wp_unslash( $_SERVER['REQUEST_URI'] ?? '' ), PHP_URL_PATH ) );
+	if ( untrailingslashit( (string) wp_parse_url( home_url( '/area-team/' ), PHP_URL_PATH ) ) === $path ) {
+		nocache_headers();
+		header( 'X-Robots-Tag: noindex, nofollow' );
+		wp_safe_redirect( tmk_conv_team_url(), 302 );
+		exit;
+	}
+}, -1 );
 
 add_action( 'template_redirect', static function () {
 	$path = wp_parse_url( wp_unslash( $_SERVER['REQUEST_URI'] ?? '' ), PHP_URL_PATH );
@@ -285,13 +318,12 @@ add_action( 'template_redirect', static function () {
 	// Chi decide parte dalle richieste in attesa; chi consulta vede sempre e solo le attive.
 	$filters['stato'] = tmk_conv_can_decide() ? ( '' === $filters['stato'] ? 'in_attesa' : $filters['stato'] ) : 'attive';
 	$page = max( 1, (int) tmk_conv_team_post( 'pagina' ) );
-	$is_export = 'xlsx' === $action;
-	list( $rows, $total, $page ) = tmk_conv_team_query( $filters, $page, $is_export );
-	if ( $is_export ) {
-		require __DIR__ . '/conventions-team-xlsx.php';
-		tmk_conv_team_xlsx( tmk_conv_team_fields(), $rows );
+	if ( 'xlsx' === $action ) {
+		require_once __DIR__ . '/conventions-team-xlsx.php';
+		tmk_conv_team_xlsx( tmk_conv_team_export_sheets( $filters ) );
 		exit;
 	}
+	list( $rows, $total, $page ) = tmk_conv_team_query( $filters, $page );
 	header( 'Content-Type: text/html; charset=UTF-8' );
 	if ( 'lista' === $action ) {
 		tmk_conv_team_table( $rows, $total, $page );

@@ -152,3 +152,6 @@ form.act .tmk-cta{min-height:var(--space-7);padding-inline:var(--space-4)}
 	form.act{flex-wrap:wrap}
 	form.act .tmk-cta{flex:1 1 8rem;min-height:var(--space-7)}
 }
+
+/* 1.25.0 — nota sull'Excel (solo per chi decide): una riga sotto i filtri, sull'intera larghezza. */
+.tmk-team-export-note{grid-column:1 / -1;margin:0;font-size:var(--text-body-small);line-height:var(--leading-meta,1.5)}

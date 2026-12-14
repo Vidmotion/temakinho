@@ -254,5 +254,89 @@ function tmk_test_run() {
 	tmk_test_as( 'gestore' );
 	$t( 'gestore: colonna "Email di esito"', isset( tmk_conv_team_fields()['mail'] ) );
 
+	// Excel generato dal codice: foglio attivo + foglio nascosto "Rifiutate" (solo per chi decide)
+	require_once TMK_DS_PATH . 'inc/conventions-team-xlsx.php';
+	$read_xlsx = static function ( array $sheets ) {
+		$file = tmk_conv_team_xlsx_build( $sheets );
+		$zip  = new ZipArchive();
+		$zip->open( $file );
+		$out = array( 'names' => array(), 'hidden' => array(), 'texts' => array(), 'files' => array(), 'formulas' => 0, 'all' => '' );
+		$wb  = simplexml_load_string( (string) $zip->getFromName( 'xl/workbook.xml' ) );
+		foreach ( $wb->sheets->sheet as $sh ) {
+			$out['names'][]  = (string) $sh['name'];
+			$out['hidden'][] = 'hidden' === (string) $sh['state'];
+		}
+		for ( $i = 0; $i < $zip->numFiles; $i++ ) {
+			$n = $zip->getNameIndex( $i );
+			$out['files'][] = $n;
+			$out['all']    .= (string) $zip->getFromIndex( $i );
+		}
+		foreach ( array_keys( $out['names'] ) as $i ) {
+			$xml = simplexml_load_string( (string) $zip->getFromName( 'xl/worksheets/sheet' . ( $i + 1 ) . '.xml' ) );
+			$txt = array();
+			foreach ( $xml->sheetData->row as $r ) {
+				$line = array();
+				foreach ( $r->c as $c ) {
+					$line[] = (string) $c->is->t;
+				}
+				$txt[] = $line;
+			}
+			$out['texts'][ $i ] = $txt;
+			$out['formulas']   += count( $xml->xpath( '//*[local-name()="f"]' ) );
+		}
+		$zip->close();
+		unlink( $file );
+		return $out;
+	};
+	$flt = array( 'q' => '', 'dal' => '', 'al' => '', 'citta' => array() );
+	tmk_test_as( 'gestore' );
+	$sheets = tmk_conv_team_export_sheets( $flt );
+	$x      = $read_xlsx( $sheets );
+	$t( 'excel gestore: due fogli, Convenzioni e Rifiutate', array( 'Convenzioni', 'Rifiutate' ) === $x['names'], implode( ',', $x['names'] ) );
+	$t( 'excel gestore: Rifiutate e nascosto, Convenzioni no', array( false, true ) === $x['hidden'] );
+	$act = tmk_test_ids_of( 'gestore', 'attive' );
+	$rej = tmk_test_ids_of( 'gestore', 'rifiutate' );
+	$t( 'excel gestore: righe Convenzioni = attive del registro', count( $x['texts'][0] ) - 1 === count( array_filter( explode( ',', $act ) ) ), $act );
+	$t( 'excel gestore: righe Rifiutate = rifiutate del registro', count( $x['texts'][1] ) - 1 === count( array_filter( explode( ',', $rej ) ) ) && count( $x['texts'][1] ) > 1, $rej );
+	$head = $x['texts'][0][0] ?? array();
+	$t( 'excel: intestazioni come a schermo (Azienda per prima)', 'Azienda' === ( $head[0] ?? '' ) && in_array( 'Stato', $head, true ) );
+	$names_rej = array();
+	foreach ( array_slice( $x['texts'][1], 1 ) as $line ) {
+		$names_rej[] = $line[0];
+	}
+	$leak = false;
+	foreach ( array_slice( $x['texts'][0], 1 ) as $line ) {
+		$leak = $leak || in_array( $line[0], $names_rej, true );
+	}
+	$t( 'excel gestore: nessuna rifiutata nel foglio visibile', ! $leak );
+	$st = array();
+	foreach ( array_slice( $x['texts'][0], 1 ) as $line ) {
+		$st[] = $line[ array_search( 'Stato', $head, true ) ];
+	}
+	$t( 'excel gestore: il foglio visibile ha solo "Attiva"', $st && array_unique( $st ) === array( 'Attiva' ), implode( ',', $st ) );
+	$sheets_c = tmk_conv_team_export_sheets( array_merge( $flt, array( 'citta' => array( 'Rimini' ) ) ) );
+	$t( 'excel: i filtri (citta) valgono su entrambi i fogli', count( $sheets_c[0]['rows'] ) === count( array_filter( explode( ',', tmk_test_ids_of( 'gestore', 'attive', array( 'Rimini' ) ) ) ) ) && count( $sheets_c[1]['rows'] ) === count( array_filter( explode( ',', tmk_test_ids_of( 'gestore', 'rifiutate', array( 'Rimini' ) ) ) ) ) );
+
+	tmk_test_as( 'lettore' );
+	$xl = $read_xlsx( tmk_conv_team_export_sheets( $flt ) );
+	$t( 'excel lettore: un solo foglio, Convenzioni', array( 'Convenzioni' ) === $xl['names'], implode( ',', $xl['names'] ) );
+	$t( 'excel lettore: il foglio Rifiutate non esiste nel file', ! in_array( 'xl/worksheets/sheet2.xml', $xl['files'], true ) && false === strpos( $xl['all'], 'Rifiutate' ) );
+	$leak = false;
+	foreach ( $names_rej as $n ) {
+		$leak = $leak || false !== strpos( $xl['all'], htmlspecialchars( $n, ENT_XML1 ) );
+	}
+	$t( 'excel lettore: nessun dato di una rifiutata, in nessuna parte del file', ! $leak );
+	$t( 'excel lettore: niente colonna "Email di esito"', ! in_array( 'Email di esito', $xl['texts'][0][0], true ) );
+	$t( 'excel lettore: solo attive, come il registro', count( $xl['texts'][0] ) - 1 === count( array_filter( explode( ',', tmk_test_ids_of( 'lettore', 'tutte' ) ) ) ) );
+
+	// Sicurezza del file: formule e caratteri non validi
+	$evil = $read_xlsx( array( array( 'name' => 'Prova: [x]/y?*', 'fields' => array( 'a' => 'A' ), 'rows' => array( array( 'a' => '=HYPERLINK("http://x","y")' ), array( 'a' => "ok\x01\x08fine" ), array( 'a' => '<b>&' ) ) ), array( 'name' => 'Prova x y ', 'fields' => array( 'a' => 'A' ), 'rows' => array() ) ) );
+	$t( 'excel: le formule restano testo (nessun elemento <f>)', 0 === $evil['formulas'] );
+	$t( 'excel: caratteri di controllo tolti, XML valido', 'okfine' === $evil['texts'][0][2][0] && '<b>&' === $evil['texts'][0][3][0] );
+	$t( 'excel: nome foglio ripulito e senza doppioni', 2 === count( array_unique( array_map( 'strtolower', $evil['names'] ) ) ) && ! preg_match( '/[:\\\/?*\[\]]/', implode( '', $evil['names'] ) ), implode( '|', $evil['names'] ) );
+
+	// Indirizzo corto per i ristoranti
+	$t( 'indirizzo corto: /area-team/ e il registro sono diversi', untrailingslashit( home_url( '/area-team/' ) ) !== untrailingslashit( tmk_conv_team_url() ) );
+
 	echo $fail ? "\n$fail prove fallite\n" : "\nTutte le prove superate\n";
 }
