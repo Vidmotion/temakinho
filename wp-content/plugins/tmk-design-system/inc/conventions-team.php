@@ -331,7 +331,9 @@ function tmk_conv_team_table( $rows, $total, $page ) {
 	</tr></thead><tbody>
 	<?php foreach ( $rows as $row ) : ?><tr role="row"><?php foreach ( $columns as $key => $label ) : ?><td role="cell" data-key="<?php echo esc_attr( $key ); ?>" data-label="<?php echo esc_attr( $label ); ?>"><?php
 		if ( 'stato' === $key ) {
-			echo '<span class="st st-' . esc_attr( $row['stato_raw'] ?? '' ) . '">' . esc_html( $row[ $key ] ?? '' ) . '</span>';
+			$stato_txt = (string) ( $row[ $key ] ?? '' );
+			$short     = 'legacy' === ( $row['stato_raw'] ?? '' ) ? 'Precedente' : $stato_txt; // «Precedente al nuovo flusso» allargava la colonna
+			echo '<span class="st st-' . esc_attr( $row['stato_raw'] ?? '' ) . '" title="' . esc_attr( $stato_txt ) . '">' . esc_html( $short ) . '</span>';
 		} elseif ( 'email' === $key ) {
 			// Piu' indirizzi nella stessa cella (separati da spazio, «;» o virgola): uno per riga, mai spezzati a meta'.
 			$addresses = preg_split( '/[\s;,]+/', trim( (string) ( $row[ $key ] ?? '' ) ), -1, PREG_SPLIT_NO_EMPTY );
