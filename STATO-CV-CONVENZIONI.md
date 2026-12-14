@@ -15,6 +15,13 @@ Procedure: `ops/cv-access/RUNBOOK.md`. Prove: `ops/cv-access/tests/` (staging) e
 | Da fare | C: Excel con foglio «Rifiutate» (storico non visibile) e, se confermato Microsoft 365, collegamento automatico; D: vista di consultazione per i ristoranti; E: link nel footer (template Elementor #27, non PHP) |
 | Regola | mai push su `main`: prove su staging/backup prima di ogni merge |
 
+### 14/12/2026 — Excel generato dal codice, email con immagini incorporate, accesso breve
+- **Excel** (`inc/conventions-team-xlsx.php`, `tmk_conv_team_export_sheets()`): il pulsante «Scarica Excel» del registro genera il file al momento. Foglio **Convenzioni** = attive, stesse colonne e ordine del registro. Per chi decide c'è anche il foglio **Rifiutate**, *nascosto* (in Excel: tasto destro su una scheda, «Scopri»). Chi consulta riceve un file senza quel foglio: non esiste nel file. Ricerca, date e città dei filtri valgono su entrambi i fogli. Valori sempre testo (mai formule), nomi foglio ripuliti.
+- **Indirizzo breve**: `/area-team/` porta al registro (login se serve). Dopo il login i due ruoli del registro arrivano già lì.
+- **Email di esito**: logo, foto e titoli sono allegati al messaggio (`cid:`), i titoli sono PNG in Londrina (`assets/mail/`). ⚠ L'indirizzo `cid:` va stampato con `esc_attr()`, mai `esc_url()` (WordPress toglie il protocollo `cid:`).
+- Prove: `test_mail.php` 59/59 (il suo `esc_url` simula WordPress); suite Playground completa; file scaricato da staging aperto e controllato (due fogli, secondo nascosto). Staging `staging.temakinho.com`: branch `staging-convenzioni`, deploy manuale su Dokploy, dati finti.
+- **Ancora da fare (fuori dal codice)**: link «Vuoi convenzionare la tua azienda con noi?» nel footer (template Elementor #27 → `https://temakinho.com/convenzioni-aziendali/`); prova con modulo Elementor vero; conferme del cliente (chi decide, città o ristoranti, visibilità delle richieste in attesa).
+
 ## 22/10/2026 pomeriggio — 1.23.0 / 1.23.1 (convenzioni, email, registro, Brevo)
 
 | Voce | Stato |
