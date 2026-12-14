@@ -1,0 +1,221 @@
+<?php
+/**
+ * SOLO PER PROVE LOCALI (WordPress Playground, database SQLite usa e getta). Mai in produzione.
+ *
+ * - carica i file delle convenzioni senza Elementor;
+ * - cattura le email invece di spedirle (opzione tmk_test_mail);
+ * - ?tmk_test=setup  crea le tabelle di Elementor (versione minima), dati finti e due utenti di prova;
+ * - ?tmk_test=run    esegue le prove sulla logica e stampa ok/FAIL.
+ */
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+define( 'TMK_DS_PATH', WP_CONTENT_DIR . '/plugins/tmk-design-system/' );
+foreach ( array( 'conventions-form', 'conventions-registry', 'conventions-team', 'conventions-mail', 'conventions-decisions' ) as $tmk_file ) {
+	require_once TMK_DS_PATH . 'inc/' . $tmk_file . '.php';
+}
+
+add_filter( 'pre_wp_mail', static function ( $null, $atts ) {
+	if ( get_option( 'tmk_test_fail' ) ) {
+		return false;
+	}
+	$log   = get_option( 'tmk_test_mail', array() );
+	$log[] = array(
+		'to'      => $atts['to'],
+		'subject' => $atts['subject'],
+		'headers' => $atts['headers'],
+		'message' => $atts['message'],
+	);
+	update_option( 'tmk_test_mail', $log, false );
+	return true;
+}, 10, 2 );
+
+function tmk_test_ids() {
+	return array( 'legacy' => 1, 'beta' => 2, 'gamma' => 3, 'delta' => 4 );
+}
+
+add_action( 'wp_loaded', static function () {
+	$what = isset( $_GET['tmk_test'] ) ? sanitize_key( $_GET['tmk_test'] ) : ''; // phpcs:ignore
+	if ( ! in_array( $what, array( 'setup', 'run' ), true ) ) {
+		return;
+	}
+	header( 'Content-Type: text/plain; charset=UTF-8' );
+	'setup' === $what ? tmk_test_setup() : tmk_test_run();
+	exit;
+} );
+
+function tmk_test_setup() {
+	global $wpdb;
+	$p = $wpdb->prefix;
+	$wpdb->query( "DROP TABLE IF EXISTS {$p}e_submissions" );
+	$wpdb->query( "DROP TABLE IF EXISTS {$p}e_submissions_values" );
+	$wpdb->query( "DROP TABLE IF EXISTS {$p}tmk_conv_decisions" );
+	$wpdb->query( "DROP TABLE IF EXISTS {$p}tmk_conv_history" );
+	$wpdb->query( "CREATE TABLE {$p}e_submissions (id bigint unsigned NOT NULL AUTO_INCREMENT PRIMARY KEY, element_id varchar(20), status varchar(20), created_at_gmt datetime)" );
+	$wpdb->query( "CREATE TABLE {$p}e_submissions_values (id bigint unsigned NOT NULL AUTO_INCREMENT PRIMARY KEY, submission_id bigint unsigned, `key` varchar(60), value longtext)" );
+	delete_option( 'tmk_conv_decisions_schema' );
+	delete_option( 'tmk_conv_history_schema' );
+	delete_option( 'tmk_test_mail' );
+	delete_option( 'tmk_test_fail' );
+	update_option( 'tmk_conv_decisions_since', '2026-12-01 00:00:00', false );
+	$rows = array(
+		1 => array( '2026-10-20 09:00:00', 'Alfa Srl', 'alfa@example.com', 'Milano' ),
+		2 => array( '2026-12-10 09:00:00', 'Beta SpA', 'beta@example.com', 'Milano, Roma' ),
+		3 => array( '2026-12-11 09:00:00', 'Gamma Srl', 'gamma@example.com', 'Rimini' ),
+		4 => array( '2026-12-12 09:00:00', 'Delta Srl', 'delta@example.com', 'Bologna, Reggio Calabria, Rimini' ),
+	);
+	foreach ( $rows as $id => $r ) {
+		$wpdb->insert( "{$p}e_submissions", array( 'id' => $id, 'element_id' => '9fc0788', 'status' => 'new', 'created_at_gmt' => $r[0] ) );
+		foreach ( array( 'azienda' => $r[1], 'email' => $r[2], 'citta' => $r[3], 'dipendenti' => '50', 'settore' => 'Test', 'sito_web' => '', 'id_richiesta' => 'CONV-TEST-' . $id, 'privacy' => 'on' ) as $k => $v ) {
+			$wpdb->insert( "{$p}e_submissions_values", array( 'submission_id' => $id, 'key' => $k, 'value' => $v ) );
+		}
+	}
+	tmk_conv_team_install_history();
+	$wpdb->insert( tmk_conv_team_history_table(), array( 'source_row' => 1, 'activation_gmt' => '2026-11-05 00:00:00', 'azienda' => 'Storica Srl', 'email' => 'storica@example.com', 'citta' => 'Roma', 'dipendenti' => '10', 'excel_total' => '' ) );
+	tmk_conv_decisions_install();
+	foreach ( array( 'lettore' => TMK_CONV_TEAM_ROLE, 'gestore' => TMK_CONV_MANAGER_ROLE ) as $login => $role ) {
+		$u = get_user_by( 'login', $login );
+		if ( $u ) {
+			wp_delete_user( $u->ID );
+		}
+		wp_insert_user( array( 'user_login' => $login, 'user_pass' => 'prova-locale-' . $login, 'user_email' => $login . '@example.com', 'role' => $role ) );
+	}
+	echo "setup completato\n";
+}
+
+function tmk_test_as( $login ) {
+	$u = get_user_by( 'login', $login );
+	wp_set_current_user( $u ? $u->ID : 0 );
+}
+
+function tmk_test_ids_of( $login, $stato ) {
+	tmk_test_as( $login );
+	list( $rows ) = tmk_conv_team_query( array( 'q' => '', 'citta' => '', 'dal' => '', 'al' => '', 'stato' => $stato ), 1 );
+	$out = array();
+	foreach ( $rows as $r ) {
+		$out[] = ( 'Storico Excel' === $r['source'] ? 'H' : '' ) . $r['id'];
+	}
+	sort( $out );
+	return implode( ',', $out );
+}
+
+function tmk_test_run() {
+	global $wpdb;
+	$fail = 0;
+	$t    = static function ( $name, $ok, $detail = '' ) use ( &$fail ) {
+		echo ( $ok ? 'ok   ' : 'FAIL ' ) . $name . ( $ok ? '' : '  [' . $detail . ']' ) . "\n";
+		if ( ! $ok ) {
+			$fail++;
+		}
+	};
+	$mails = static function () {
+		return (array) get_option( 'tmk_test_mail', array() );
+	};
+	$row = static function ( $id ) use ( $wpdb ) {
+		return $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . tmk_conv_decisions_table() . ' WHERE submission_id = %d', $id ), ARRAY_A );
+	};
+
+	// Permessi
+	tmk_test_as( 'lettore' );
+	$t( 'lettore: non puo decidere', ! tmk_conv_can_decide() );
+	$t( 'lettore: confinato al registro', tmk_conv_team_reader() );
+	tmk_test_as( 'gestore' );
+	$t( 'gestore: puo decidere', tmk_conv_can_decide() );
+	$t( 'gestore: confinato al registro (no wp-admin)', tmk_conv_team_reader() );
+
+	// Visibilita' iniziale
+	$g = tmk_test_ids_of( 'gestore', 'in_attesa' );
+	$t( 'gestore: in attesa = 2,3,4 (la 1 e precedente)', '2,3,4' === $g, $g );
+	$g = tmk_test_ids_of( 'gestore', 'precedenti' );
+	$t( 'gestore: precedenti = 1', '1' === $g, $g );
+	$g = tmk_test_ids_of( 'gestore', 'attive' );
+	$t( 'gestore: attive = solo storico', 'H1' === $g, $g );
+	$g = tmk_test_ids_of( 'lettore', 'tutte' );
+	$t( 'lettore: anche chiedendo "tutte" vede solo le attive', 'H1' === $g, $g );
+	tmk_test_as( 'gestore' );
+	$t( 'conteggio in attesa = 3', 3 === tmk_conv_decisions_pending_count(), (string) tmk_conv_decisions_pending_count() );
+
+	// Accettazione: email con solo le citta' scelte
+	tmk_test_as( 'gestore' );
+	$r = tmk_conv_decide( 2, 'accepted' );
+	$t( 'accetta Beta: esito accettata', 'accettata' === $r, $r );
+	$m = $mails();
+	$t( 'accetta Beta: una email', 1 === count( $m ), (string) count( $m ) );
+	$t( 'accetta Beta: destinatario', isset( $m[0] ) && 'beta@example.com' === $m[0]['to'] );
+	$t( 'accetta Beta: oggetto', isset( $m[0] ) && 'Temakinho | La tua convenzione aziendale è attiva' === $m[0]['subject'] );
+	$t( 'accetta Beta: solo Milano e Roma', isset( $m[0] ) && false !== strpos( $m[0]['message'], 'nei nostri ristoranti di Milano e Roma.' ) && ! preg_match( '/Bologna|Rimini|Reggio/', $m[0]['message'] ) );
+	$t( 'accetta Beta: niente "ottobre"', isset( $m[0] ) && false === strpos( $m[0]['message'], 'ottobre' ) );
+	$h = isset( $m[0] ) ? implode( "\n", (array) $m[0]['headers'] ) : '';
+	$t( 'accetta Beta: mittente e Reply-To info@temakinho.com', false !== strpos( $h, 'From: Temakinho <info@temakinho.com>' ) && false !== strpos( $h, 'Reply-To: info@temakinho.com' ), $h );
+	$t( 'accetta Beta: HTML', false !== strpos( $h, 'text/html' ) );
+	$d = $row( 2 );
+	$t( 'accetta Beta: registrata (accepted, email inviata)', $d && 'accepted' === $d['status'] && 'sent' === $d['mail_status'] );
+
+	// Doppia decisione
+	$r = tmk_conv_decide( 2, 'rejected' );
+	$t( 'seconda decisione su Beta: gia_deciso', 'gia_deciso' === $r, $r );
+	$t( 'seconda decisione: nessuna nuova email', 1 === count( $mails() ) );
+	$d = $row( 2 );
+	$t( 'seconda decisione: lo stato resta accepted', 'accepted' === $d['status'] );
+
+	// Rifiuto
+	$r = tmk_conv_decide( 3, 'rejected' );
+	$t( 'rifiuta Gamma: esito rifiutata', 'rifiutata' === $r, $r );
+	$m = $mails();
+	$t( 'rifiuta Gamma: oggetto del cliente', isset( $m[1] ) && 'Temakinho | La tua richiesta di convenzione aziendale' === $m[1]['subject'] );
+	$t( 'rifiuta Gamma: testo del cliente, nessuna promozione', isset( $m[1] ) && false !== strpos( $m[1]['message'], 'non ci è possibile attivare una convenzione' ) && ! preg_match( '/15%|sconto/i', $m[1]['message'] ) );
+
+	// Visibilita' dopo le decisioni
+	$g = tmk_test_ids_of( 'gestore', 'in_attesa' );
+	$t( 'gestore: in attesa = 4', '4' === $g, $g );
+	$g = tmk_test_ids_of( 'gestore', 'attive' );
+	$t( 'gestore: attive = Beta + storico', '2,H1' === $g, $g );
+	$g = tmk_test_ids_of( 'gestore', 'rifiutate' );
+	$t( 'gestore: rifiutate = Gamma', '3' === $g, $g );
+	$g = tmk_test_ids_of( 'lettore', 'rifiutate' );
+	$t( 'lettore: non vede mai le rifiutate', '2,H1' === $g, $g );
+	$g = tmk_test_ids_of( 'lettore', 'in_attesa' );
+	$t( 'lettore: non vede mai le in attesa', '2,H1' === $g, $g );
+	tmk_test_as( 'gestore' );
+	list( $rows ) = tmk_conv_team_query( array( 'q' => '', 'citta' => '', 'dal' => '', 'al' => '', 'stato' => 'attive' ), 1 );
+	$beta = null;
+	foreach ( $rows as $x ) {
+		if ( 'Modulo' === $x['source'] ) {
+			$beta = $x;
+		}
+	}
+	$t( 'riga Beta: stato "Attiva" e data di approvazione presente', $beta && 'Attiva' === $beta['stato'] && '' !== $beta['decisione'] && 'Inviata' === $beta['mail'], json_encode( $beta ) );
+
+	// Email non partita -> reinvio
+	update_option( 'tmk_test_fail', 1 );
+	$r = tmk_conv_decide( 4, 'accepted' );
+	$t( 'Delta con invio fallito: accettata_mail', 'accettata_mail' === $r, $r );
+	$d = $row( 4 );
+	$t( 'Delta: decisione salvata, email "failed"', $d && 'accepted' === $d['status'] && 'failed' === $d['mail_status'] );
+	delete_option( 'tmk_test_fail' );
+	$before = count( $mails() );
+	$r      = tmk_conv_resend( 4 );
+	$t( 'reinvio Delta: reinviata', 'reinviata' === $r, $r );
+	$m = $mails();
+	$t( 'reinvio Delta: una email in piu con 3 citta', count( $m ) === $before + 1 && false !== strpos( end( $m )['message'], 'di Bologna, Reggio Calabria e Rimini.' ) );
+	$r = tmk_conv_resend( 4 );
+	$t( 'secondo reinvio: gia_inviata, nessuna email', 'gia_inviata' === $r && count( $mails() ) === $before + 1, $r );
+
+	// Richiesta precedente: decisione esplicita consentita
+	$r = tmk_conv_decide( 1, 'rejected' );
+	$t( 'precedente decisa a mano: rifiutata', 'rifiutata' === $r, $r );
+
+	// Input non validi
+	$t( 'id inesistente: errore', 'errore' === tmk_conv_decide( 999, 'accepted' ) );
+	$t( 'stato non valido: errore', 'errore' === tmk_conv_decide( 2, 'boh' ) );
+	$t( 'reinvio senza decisione: errore', 'errore' === tmk_conv_resend( 3000 ) );
+
+	// Esportazione: colonne coerenti col ruolo
+	tmk_test_as( 'lettore' );
+	$t( 'lettore: niente colonna "Email di esito"', ! isset( tmk_conv_team_fields()['mail'] ) );
+	tmk_test_as( 'gestore' );
+	$t( 'gestore: colonna "Email di esito"', isset( tmk_conv_team_fields()['mail'] ) );
+
+	echo $fail ? "\n$fail prove fallite\n" : "\nTutte le prove superate\n";
+}

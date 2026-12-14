@@ -2,8 +2,11 @@
 /** Consultazione privata delle richieste raccolte dal modulo convenzioni. */
 defined( 'ABSPATH' ) || exit;
 
-const TMK_CONV_TEAM_ROLE = 'tmk_conv_reader';
-const TMK_CONV_TEAM_CAP  = 'tmk_read_conventions';
+const TMK_CONV_TEAM_ROLE    = 'tmk_conv_reader';
+const TMK_CONV_TEAM_CAP     = 'tmk_read_conventions';
+/** 1.25.0 — chi puo' accettare/rifiutare le richieste (oltre agli amministratori). */
+const TMK_CONV_MANAGER_ROLE = 'tmk_conv_manager';
+const TMK_CONV_DECIDE_CAP   = 'tmk_decide_conventions';
 
 function tmk_conv_team_url() {
 	return home_url( '/area-team/convenzioni/' );
@@ -17,7 +20,10 @@ add_action( 'init', static function () {
 
 function tmk_conv_team_reader( $user = null ) {
 	$user = $user ?: wp_get_current_user();
-	return $user instanceof WP_User && in_array( TMK_CONV_TEAM_ROLE, $user->roles, true ) && ! user_can( $user, 'manage_options' );
+	// Vale per entrambi i ruoli del registro (consultazione e gestione): restano confinati al registro.
+	return $user instanceof WP_User
+		&& array() !== array_intersect( array( TMK_CONV_TEAM_ROLE, TMK_CONV_MANAGER_ROLE ), (array) $user->roles )
+		&& ! user_can( $user, 'manage_options' );
 }
 
 add_filter( 'login_redirect', static function ( $url, $requested, $user ) {
@@ -47,11 +53,22 @@ add_filter( 'authenticate', static function ( $user ) {
 }, 100 );
 
 function tmk_conv_team_fields() {
-	return array(
-		'source' => 'Origine', 'created' => 'Data di invio / attivazione', 'azienda' => 'Azienda', 'email' => 'Email',
+	$fields = array(
+		'source' => 'Origine', 'created' => 'Data di invio / attivazione', 'stato' => 'Stato', 'decisione' => 'Data di approvazione / decisione',
+		'azienda' => 'Azienda', 'email' => 'Email',
 		'citta' => 'Città selezionate', 'dipendenti' => 'Dipendenti', 'settore' => 'Settore',
 		'sito_web' => 'Sito web', 'id_richiesta' => 'ID richiesta', 'privacy' => 'Consenso privacy', 'excel_total' => 'Totale (Excel)',
+		'mail' => 'Email di esito',
 	);
+	if ( ! tmk_conv_can_decide() ) {
+		unset( $fields['mail'] ); // l'esito dell'email interessa solo a chi decide
+	}
+	return $fields;
+}
+
+/** Colonne che non esistono come campi del modulo (calcolate o provenienti da altre tabelle). */
+function tmk_conv_team_virtual_fields() {
+	return array( 'source', 'created', 'excel_total', 'stato', 'decisione', 'mail' );
 }
 
 function tmk_conv_team_post( $key ) {
@@ -93,17 +110,33 @@ function tmk_conv_team_query( $filters, $page, $export = false ) {
 		return array( array(), 0, 1 );
 	}
 	$fields = tmk_conv_team_fields();
-	unset( $fields['source'], $fields['created'], $fields['excel_total'] );
+	foreach ( tmk_conv_team_virtual_fields() as $virtual ) {
+		unset( $fields[ $virtual ] );
+	}
 	$columns = array();
 	foreach ( array_keys( $fields ) as $key ) {
 		$columns[] = $wpdb->prepare( "MAX(CASE WHEN v.`key`=%s THEN v.value END) AS `$key`", $key );
 	}
 	$placeholders = implode( ',', array_fill( 0, count( $forms ), '%s' ) );
 	$where = $wpdb->prepare( "s.element_id IN ($placeholders) AND s.status <> 'trash'", $forms );
-	$live = "SELECT s.id, 'Modulo' AS source, s.created_at_gmt AS created," . implode( ',', $columns ) . ", '' AS excel_total FROM {$wpdb->prefix}e_submissions s LEFT JOIN {$wpdb->prefix}e_submissions_values v ON v.submission_id=s.id WHERE $where GROUP BY s.id,s.created_at_gmt";
+	// 1.25.0 — stato della richiesta: senza decisione e' "pending" se arrivata dopo l'attivazione del
+	// nuovo flusso, "legacy" se precedente (gestita a mano: non va mai trattata come nuova).
+	if ( ! tmk_conv_decisions_install() ) {
+		wp_die( 'Registro temporaneamente indisponibile.', '', array( 'response' => 503 ) );
+	}
+	$dec   = tmk_conv_decisions_table();
+	$since = $wpdb->prepare( '%s', tmk_conv_decisions_since() );
+	$live = "SELECT s.id, 'Modulo' AS source, s.created_at_gmt AS created," . implode( ',', $columns ) . ", '' AS excel_total, CASE WHEN d.status IS NOT NULL THEN d.status WHEN s.created_at_gmt < $since THEN 'legacy' ELSE 'pending' END AS stato, d.decided_gmt AS decided, COALESCE(d.mail_status,'') AS mail FROM {$wpdb->prefix}e_submissions s LEFT JOIN {$wpdb->prefix}e_submissions_values v ON v.submission_id=s.id LEFT JOIN $dec d ON d.submission_id=s.id WHERE $where GROUP BY s.id,s.created_at_gmt,d.status,d.decided_gmt,d.mail_status"; // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 	tmk_conv_team_install_history();
-	$history = "SELECT source_row AS id, 'Storico Excel' AS source, activation_gmt AS created, azienda, email, citta, dipendenti, '' AS settore, '' AS sito_web, '' AS id_richiesta, '' AS privacy, excel_total FROM " . tmk_conv_team_history_table();
+	$history = "SELECT source_row AS id, 'Storico Excel' AS source, activation_gmt AS created, azienda, email, citta, dipendenti, '' AS settore, '' AS sito_web, '' AS id_richiesta, '' AS privacy, excel_total, 'accepted' AS stato, activation_gmt AS decided, '' AS mail FROM " . tmk_conv_team_history_table();
 	$select = " FROM ($live UNION ALL $history) entries WHERE 1=1";
+	// Chi puo' solo consultare vede esclusivamente le convenzioni attive: richieste in attesa, rifiutate
+	// e precedenti restano riservate a chi decide.
+	$stato_map = array( 'in_attesa' => 'pending', 'attive' => 'accepted', 'rifiutate' => 'rejected', 'precedenti' => 'legacy' );
+	$stato     = tmk_conv_can_decide() ? (string) ( $filters['stato'] ?? '' ) : 'attive';
+	if ( 'tutte' !== $stato ) {
+		$select .= $wpdb->prepare( ' AND stato = %s', $stato_map[ $stato ] ?? 'pending' );
+	}
 	foreach ( array( 'dal', 'al' ) as $key ) {
 		if ( '' === $filters[ $key ] ) {
 			continue;
@@ -133,24 +166,41 @@ function tmk_conv_team_query( $filters, $page, $export = false ) {
 	if ( $wpdb->last_error ) {
 		wp_die( 'Registro temporaneamente indisponibile.', '', array( 'response' => 503 ) );
 	}
+	$stati = array( 'pending' => 'In attesa', 'accepted' => 'Attiva', 'rejected' => 'Rifiutata', 'legacy' => 'Precedente al nuovo flusso' );
+	$mails = array( 'sent' => 'Inviata', 'failed' => 'Non inviata', 'pending' => 'In invio' );
 	foreach ( $rows as &$row ) {
+		$format = 'Storico Excel' === $row['source'] ? 'd/m/Y' : 'd/m/Y H:i';
+		$row['decisione'] = $row['decided'] ? get_date_from_gmt( $row['decided'], $format ) : '';
 		if ( $row['created'] ) {
-			$format = 'Storico Excel' === $row['source'] ? 'd/m/Y' : 'd/m/Y H:i';
 			$row['created'] = get_date_from_gmt( $row['created'], $format );
 		}
+		$row['stato_raw'] = $row['stato'];
+		$row['mail_raw']  = $row['mail'];
+		$row['stato']     = $stati[ $row['stato'] ] ?? $row['stato'];
+		$row['mail']      = $mails[ $row['mail'] ] ?? '';
 	}
+	unset( $row );
 	return array( $rows, $total, $page );
 }
 
 function tmk_conv_team_table( $rows, $total, $page ) {
 	$pages = max( 1, (int) ceil( $total / 50 ) );
 	?>
+	<?php $can_decide = tmk_conv_can_decide(); ?>
 	<p><strong><?php echo esc_html( $total ); ?></strong> voci · Dalla più recente, seguite dalle voci senza data</p>
 	<?php if ( $rows ) : ?>
 	<div class="scroll" tabindex="0" aria-label="Tabella richieste"><table><thead><tr>
 	<?php foreach ( tmk_conv_team_fields() as $label ) : ?><th scope="col"><?php echo esc_html( $label ); ?></th><?php endforeach; ?>
+	<?php if ( $can_decide ) : ?><th scope="col">Azioni</th><?php endif; ?>
 	</tr></thead><tbody>
-	<?php foreach ( $rows as $row ) : ?><tr><?php foreach ( tmk_conv_team_fields() as $key => $label ) : ?><td><?php echo esc_html( $row[ $key ] ?? '' ); ?></td><?php endforeach; ?></tr><?php endforeach; ?>
+	<?php foreach ( $rows as $row ) : ?><tr><?php foreach ( tmk_conv_team_fields() as $key => $label ) : ?><td><?php
+		if ( 'stato' === $key ) {
+			echo '<span class="st st-' . esc_attr( $row['stato_raw'] ?? '' ) . '">' . esc_html( $row[ $key ] ?? '' ) . '</span>';
+		} else {
+			echo esc_html( $row[ $key ] ?? '' );
+		}
+	?></td><?php endforeach; ?>
+	<?php if ( $can_decide ) : ?><td><?php tmk_conv_team_actions( $row ); ?></td><?php endif; ?></tr><?php endforeach; ?>
 	</tbody></table></div>
 	<?php else : ?><p>Nessuna richiesta corrisponde ai filtri selezionati.</p><?php endif; ?>
 	<?php if ( $pages > 1 ) : ?><nav aria-label="Pagine"><?php if ( $page > 1 ) : ?><button form="filters" name="pagina" value="<?php echo (int) $page - 1; ?>">Precedente</button><?php endif; ?>
@@ -181,11 +231,17 @@ add_action( 'template_redirect', static function () {
 	if ( 'POST' === $_SERVER['REQUEST_METHOD'] && ! wp_verify_nonce( tmk_conv_team_post( '_wpnonce' ), 'tmk_team_read' ) ) {
 		wp_die( 'Sessione scaduta. Riapri il registro.', '', array( 'response' => 403 ) );
 	}
+	// 1.25.0 — accetta / rifiuta / reinvia l'email di esito: risponde con un redirect e termina.
+	if ( 'POST' === $_SERVER['REQUEST_METHOD'] && in_array( $action, array( 'decidi', 'reinvia' ), true ) ) {
+		tmk_conv_team_handle_decision( $action );
+	}
 	status_header( 200 );
 	$filters = array();
-	foreach ( array( 'q', 'citta', 'dal', 'al' ) as $key ) {
+	foreach ( array( 'q', 'citta', 'dal', 'al', 'stato' ) as $key ) {
 		$filters[ $key ] = tmk_conv_team_post( $key );
 	}
+	// Chi decide parte dalle richieste in attesa; chi consulta vede sempre e solo le attive.
+	$filters['stato'] = tmk_conv_can_decide() ? ( '' === $filters['stato'] ? 'in_attesa' : $filters['stato'] ) : 'attive';
 	$page = max( 1, (int) tmk_conv_team_post( 'pagina' ) );
 	$is_export = 'xlsx' === $action;
 	list( $rows, $total, $page ) = tmk_conv_team_query( $filters, $page, $is_export );

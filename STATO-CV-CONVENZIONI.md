@@ -4,6 +4,17 @@ Nota breve per riprendere il lavoro dopo una pausa. Niente segreti, niente dati 
 Procedure: `ops/cv-access/RUNBOOK.md`. Prove: `ops/cv-access/tests/` (staging) e
 `ops/cv-access/prod-viewer-session-test.sh` (produzione, senza toccare la password dell'account).
 
+## 14/12/2026 — 1.25.0 in lavorazione (branch `feature/convenzioni-approvazione`, non in produzione)
+
+| Voce | Stato |
+|---|---|
+| Fasi fatte (solo codice, non ancora provate su staging) | A: stato e Accetta/Rifiuta nel registro (`inc/conventions-decisions.php`, tabella `tmk_conv_decisions`, ruolo «Gestione convenzioni», capability `tmk_decide_conventions`). B: email di esito (`inc/conventions-mail.php`): accettazione identica a `/offerta-15/` con data di accettazione e SOLO le città scelte nel modulo; rifiuto con il testo del cliente |
+| Richieste precedenti | quelle arrivate prima dell'attivazione (opzione `tmk_conv_decisions_since`) risultano «Precedenti al nuovo flusso»: mai «in attesa», nessuna email automatica |
+| Visibilità | chi consulta vede solo le convenzioni attive; richieste in attesa, rifiutate e precedenti solo a chi decide |
+| Prove | `php ops/convenzioni/tests/test_mail.php [cartella]` (49 prove, anteprime HTML); sintassi controllata con `php -l`. **Mancano:** prova su staging con WordPress reale, invio reale via Brevo, oggetto dell'email di accettazione da confermare col cliente |
+| Da fare | C: Excel con foglio «Rifiutate» (storico non visibile) e, se confermato Microsoft 365, collegamento automatico; D: vista di consultazione per i ristoranti; E: link nel footer (template Elementor #27, non PHP) |
+| Regola | mai push su `main`: prove su staging/backup prima di ogni merge |
+
 ## 22/10/2026 pomeriggio — 1.23.0 / 1.23.1 (convenzioni, email, registro, Brevo)
 
 | Voce | Stato |
