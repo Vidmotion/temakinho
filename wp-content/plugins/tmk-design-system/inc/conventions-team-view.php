@@ -12,6 +12,14 @@ $tmk_sheets = array(
 );
 $tmk_decide = tmk_conv_can_decide();
 $tmk_pending = $tmk_decide ? (int) tmk_conv_decisions_pending_count() : 0;
+$tmk_link_mode = ! empty( $GLOBALS['tmk_conv_link_view'] ); // consultazione dal link riservato: niente account, niente uscita
+// Quante voci ha ogni stato (con gli altri filtri applicati), cosi' si vede subito che il registro non e' una riga sola.
+$tmk_counts = array();
+if ( $tmk_decide ) {
+	foreach ( array( 'in_attesa', 'attive', 'rifiutate', 'precedenti', 'tutte' ) as $tmk_st ) {
+		$tmk_counts[ $tmk_st ] = (int) tmk_conv_team_query( array_merge( $filters, array( 'stato' => $tmk_st ) ), 1 )[1];
+	}
+}
 $tmk_logo = function_exists( 'tmk_get_logo_svg_markup' ) ? tmk_get_logo_svg_markup() : '';
 ?>
 <!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Registro convenzioni · Temakinho</title>
@@ -32,7 +40,7 @@ $tmk_logo = function_exists( 'tmk_get_logo_svg_markup' ) ? tmk_get_logo_svg_mark
 		?></span>
 		<span class="tmk-team-area">Area team</span>
 	</div>
-	<a class="tmk-cta tmk-cta--secondary tmk-cta--sm" href="<?php echo esc_url( wp_logout_url( home_url( '/' ) ) ); ?>">Esci</a>
+	<?php if ( ! $tmk_link_mode ) : ?><a class="tmk-cta tmk-cta--secondary tmk-cta--sm" href="<?php echo esc_url( wp_logout_url( home_url( '/' ) ) ); ?>">Esci</a><?php endif; ?>
 </div></header>
 
 <main id="contenuto" class="tmk-team-main"><div class="tmk-team-wrap">
@@ -41,7 +49,7 @@ $tmk_logo = function_exists( 'tmk_get_logo_svg_markup' ) ? tmk_get_logo_svg_mark
 		<h1>Registro convenzioni</h1>
 		<p class="tmk-team-lead"><?php echo $tmk_decide
 			? 'Accetta o rifiuta le richieste arrivate dal modulo. All’azienda parte subito l’email con l’esito.'
-			: 'Le aziende con la convenzione attiva. Cerca per nome, città o data per verificarne una.'; ?></p>
+			: 'Le aziende con la convenzione attiva. Cerca per nome o scegli la città per verificarne una.'; ?></p>
 	</div>
 	<?php if ( $tmk_decide ) : ?><p class="tmk-team-count"><span class="tmk-team-count__n"><?php echo esc_html( $tmk_pending ); ?></span><span class="tmk-team-count__l"><?php echo 1 === $tmk_pending ? 'richiesta in attesa di decisione' : 'richieste in attesa di decisione'; ?></span></p><?php endif; ?>
 </div>
@@ -49,11 +57,30 @@ $tmk_logo = function_exists( 'tmk_get_logo_svg_markup' ) ? tmk_get_logo_svg_mark
 <?php $flash = tmk_conv_team_flash(); ?>
 <?php if ( $flash ) : ?><p class="flash <?php echo esc_attr( $flash[0] ); ?>" role="status"><?php echo esc_html( $flash[1] ); ?></p><?php endif; ?>
 
+<?php if ( $tmk_decide ) : $tmk_share = tmk_conv_view_link(); $tmk_esito = isset( $_GET['esito'] ) && is_string( $_GET['esito'] ) ? sanitize_key( wp_unslash( $_GET['esito'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification ?>
+<details class="tmk-team-share" id="link"<?php echo 0 === strpos( $tmk_esito, 'link_' ) ? ' open' : ''; ?>>
+	<summary>Link per i ristoranti, senza password</summary>
+	<div class="tmk-team-share__body">
+		<p>Chi ha questo link vede soltanto azienda, stato e città delle convenzioni attive e non può cambiare nulla. Mandalo ai ristoranti e chiedi di salvarlo nei preferiti. Chi lo riceve può passarlo ad altri: se finisce in mani sbagliate, rigeneralo e quello vecchio smette subito di funzionare.</p>
+		<?php if ( $tmk_share ) : ?>
+		<label class="tmk-form__field"><span class="tmk-form__label">Il link</span><input class="tmk-form__input" id="share-url" type="text" readonly value="<?php echo esc_attr( $tmk_share ); ?>"></label>
+		<div class="tmk-team-share__actions">
+			<button class="tmk-cta tmk-cta--primary tmk-cta--sm" type="button" id="share-copy">Copia il link</button>
+			<form method="post" action="<?php echo esc_url( tmk_conv_team_url() ); ?>"><?php wp_nonce_field( 'tmk_team_read', '_wpnonce', false ); ?><input type="hidden" name="azione" value="link_rigenera"><button class="tmk-cta tmk-cta--secondary tmk-cta--sm" data-confirm="Creare un nuovo link? Quello attuale smette subito di funzionare e va rimandato ai ristoranti.">Rigenera</button></form>
+			<form method="post" action="<?php echo esc_url( tmk_conv_team_url() ); ?>"><?php wp_nonce_field( 'tmk_team_read', '_wpnonce', false ); ?><input type="hidden" name="azione" value="link_disattiva"><button class="tmk-cta tmk-cta--secondary tmk-cta--sm" data-confirm="Disattivare il link? Chi lo ha salvato non potrà più aprirlo.">Disattiva</button></form>
+		</div>
+		<?php else : ?>
+		<p class="tmk-team-hint">Il link non è ancora attivo: finché non lo crei, nessuno può consultare il registro senza account.</p>
+		<form method="post" action="<?php echo esc_url( tmk_conv_team_url() ); ?>"><?php wp_nonce_field( 'tmk_team_read', '_wpnonce', false ); ?><input type="hidden" name="azione" value="link_crea"><button class="tmk-cta tmk-cta--primary tmk-cta--sm">Crea il link</button></form>
+		<?php endif; ?>
+	</div>
+</details>
+<?php endif; ?>
 <form method="post" id="filters" class="tmk-team-filters" action="<?php echo esc_url( tmk_conv_team_url() ); ?>">
 <?php wp_nonce_field( 'tmk_team_read', '_wpnonce', false ); ?>
-<label class="tmk-form__field is-wide"><span class="tmk-form__label">Cerca per azienda, email o ID</span><input class="tmk-form__input" name="q" type="search" value="<?php echo esc_attr( $filters['q'] ); ?>"></label>
-<label class="tmk-form__field"><span class="tmk-form__label">Dal</span><input class="tmk-form__input" name="dal" type="date" value="<?php echo esc_attr( $filters['dal'] ); ?>"></label>
-<label class="tmk-form__field"><span class="tmk-form__label">Al</span><input class="tmk-form__input" name="al" type="date" value="<?php echo esc_attr( $filters['al'] ); ?>"></label>
+<label class="tmk-form__field is-wide"><span class="tmk-form__label"><?php echo $tmk_decide ? 'Cerca per azienda, email o ID' : 'Cerca per azienda'; ?></span><input class="tmk-form__input" name="q" type="search" value="<?php echo esc_attr( $filters['q'] ); ?>"></label>
+<?php if ( $tmk_decide ) : ?><label class="tmk-form__field"><span class="tmk-form__label">Dal</span><input class="tmk-form__input" name="dal" type="date" value="<?php echo esc_attr( $filters['dal'] ); ?>"></label>
+<label class="tmk-form__field"><span class="tmk-form__label">Al</span><input class="tmk-form__input" name="al" type="date" value="<?php echo esc_attr( $filters['al'] ); ?>"></label><?php endif; ?>
 <fieldset class="tmk-team-group">
 	<legend class="tmk-form__label">Città <span class="tmk-team-hint">Puoi sceglierne più di una. Senza scelta le vedi tutte.</span></legend>
 	<div class="tmk-team-chips">
@@ -63,7 +90,7 @@ $tmk_logo = function_exists( 'tmk_get_logo_svg_markup' ) ? tmk_get_logo_svg_mark
 <?php if ( $tmk_decide ) : ?><fieldset class="tmk-team-group">
 	<legend class="tmk-form__label">Stato</legend>
 	<div class="tmk-team-chips">
-	<?php foreach ( array( 'in_attesa' => 'In attesa', 'attive' => 'Attive', 'rifiutate' => 'Rifiutate', 'precedenti' => 'Precedenti al nuovo flusso', 'tutte' => 'Tutte' ) as $value => $label ) : ?><label class="tmk-team-chip"><input type="radio" name="stato" value="<?php echo esc_attr( $value ); ?>"<?php checked( $filters['stato'], $value ); ?>><span><?php echo esc_html( $label ); ?></span></label><?php endforeach; ?>
+	<?php foreach ( array( 'tutte' => 'Tutte', 'in_attesa' => 'In attesa', 'attive' => 'Attive', 'rifiutate' => 'Rifiutate', 'precedenti' => 'Precedenti al nuovo flusso' ) as $value => $label ) : ?><label class="tmk-team-chip"><input type="radio" name="stato" value="<?php echo esc_attr( $value ); ?>"<?php checked( $filters['stato'], $value ); ?>><span><?php echo esc_html( $label ); ?> <b class="tmk-team-chip__n"><?php echo esc_html( $tmk_counts[ $value ] ?? 0 ); ?></b></span></label><?php endforeach; ?>
 	</div>
 </fieldset><?php endif; ?>
 <div class="tmk-team-filters__actions">
@@ -71,7 +98,7 @@ $tmk_logo = function_exists( 'tmk_get_logo_svg_markup' ) ? tmk_get_logo_svg_mark
 	<a class="tmk-team-reset" href="<?php echo esc_url( tmk_conv_team_url() ); ?>">Azzera i filtri</a>
 	<button class="tmk-cta tmk-cta--secondary tmk-team-filters__export" type="submit" name="azione" value="xlsx">Scarica Excel</button>
 </div>
-<?php if ( $tmk_decide ) : ?><p class="tmk-team-hint tmk-team-export-note">L’Excel contiene le convenzioni attive nel foglio «Convenzioni». Le rifiutate sono nel secondo foglio, «Rifiutate».</p><?php endif; ?>
+<?php if ( $tmk_decide ) : ?><p class="tmk-team-hint tmk-team-export-note">L’Excel contiene le convenzioni attive nel foglio «Convenzioni». Le rifiutate sono nel secondo foglio, «Rifiutate».</p><?php else : ?><p class="tmk-team-hint tmk-team-export-note">L’Excel contiene azienda, stato e città delle convenzioni attive.</p><?php endif; ?>
 </form>
 
 <div id="results"><?php tmk_conv_team_table( $rows, $total, $page ); ?></div>
@@ -101,6 +128,19 @@ $tmk_logo = function_exists( 'tmk_get_logo_svg_markup' ) ? tmk_get_logo_svg_mark
    } catch { state.textContent = 'Aggiornamento sospeso. Riapri il registro per riconnetterti.'; }
    finally { pending = false; }
  }
+ const copy = document.querySelector('#share-copy'), url = document.querySelector('#share-url');
+ if (copy && url) {
+   url.addEventListener('focus', () => url.select());
+   copy.addEventListener('click', async () => {
+     try { await navigator.clipboard.writeText(url.value); copy.textContent = 'Copiato'; }
+     catch { url.focus(); url.select(); copy.textContent = 'Selezionato: premi Cmd/Ctrl+C'; }
+     setTimeout(() => { copy.textContent = 'Copia il link'; }, 2500);
+   });
+ }
+ document.querySelectorAll('.tmk-team-share form').forEach(f => f.addEventListener('submit', e => {
+   const msg = e.submitter && e.submitter.dataset.confirm;
+   if (msg && !window.confirm(msg)) e.preventDefault();
+ }));
  results.addEventListener('submit', e => {
    const msg = e.submitter && e.submitter.dataset.confirm;
    if (msg && !window.confirm(msg)) e.preventDefault();

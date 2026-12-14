@@ -335,6 +335,37 @@ function tmk_test_run() {
 	$t( 'excel: caratteri di controllo tolti, XML valido', 'okfine' === $evil['texts'][0][2][0] && '<b>&' === $evil['texts'][0][3][0] );
 	$t( 'excel: nome foglio ripulito e senza doppioni', 2 === count( array_unique( array_map( 'strtolower', $evil['names'] ) ) ) && ! preg_match( '/[:\\\/?*\[\]]/', implode( '', $evil['names'] ) ), implode( '|', $evil['names'] ) );
 
+	// Consultazione ridotta: chi consulta vede solo azienda, stato e citta' (a schermo e nell'Excel)
+	tmk_test_as( 'lettore' );
+	$t( 'lettore: colonne solo azienda, stato e citta', array( 'azienda', 'stato', 'citta' ) === array_keys( tmk_conv_team_display_fields() ), implode( ',', array_keys( tmk_conv_team_display_fields() ) ) );
+	$xl = $read_xlsx( tmk_conv_team_export_sheets( $flt ) );
+	$t( 'excel lettore: tre colonne e nessuna email', 3 === count( $xl['texts'][0][0] ) && false === strpos( $xl['all'], '@' ), implode( '|', $xl['texts'][0][0] ) );
+	list( $by_email ) = tmk_conv_team_query( array( 'q' => 'storica@example.com', 'citta' => array(), 'dal' => '', 'al' => '', 'stato' => 'tutte' ), 1 );
+	list( $by_name )  = tmk_conv_team_query( array( 'q' => 'Storica', 'citta' => array(), 'dal' => '', 'al' => '', 'stato' => 'tutte' ), 1 );
+	$t( 'lettore: cercando per email non trova niente (non si "indovinano" dati nascosti)', 0 === count( $by_email ), (string) count( $by_email ) );
+	$t( 'lettore: cercando per nome azienda trova', count( $by_name ) >= 1 );
+	tmk_test_as( 'gestore' );
+	list( $m_email ) = tmk_conv_team_query( array( 'q' => 'storica@example.com', 'citta' => array(), 'dal' => '', 'al' => '', 'stato' => 'tutte' ), 1 );
+	$t( 'gestore: la ricerca per email continua a funzionare', count( $m_email ) >= 1 );
+	$t( 'gestore: tutte le colonne', count( tmk_conv_team_display_fields() ) > 3 );
+
+	// Link riservato senza password
+	delete_option( TMK_CONV_VIEW_OPTION );
+	$t( 'link: spento di partenza (nessun indirizzo)', '' === tmk_conv_view_link() && '' === tmk_conv_view_token() );
+	update_option( TMK_CONV_VIEW_OPTION, 'non-valido' );
+	$t( 'link: un codice malformato non vale', '' === tmk_conv_view_token() );
+	update_option( TMK_CONV_VIEW_OPTION, bin2hex( random_bytes( 20 ) ), false );
+	$t( 'link: codice di 40 caratteri esadecimali', 1 === preg_match( '/^[a-f0-9]{40}$/', tmk_conv_view_token() ) );
+	$t( 'link: l\'indirizzo contiene il codice', false !== strpos( tmk_conv_view_link(), '/area-team/consultazione/' . tmk_conv_view_token() . '/' ) );
+	$GLOBALS['tmk_conv_link_view'] = tmk_conv_view_link();
+	tmk_test_as( 'gestore' ); // anche chi ha un account che decide, dal link, consulta soltanto
+	$t( 'link: dal link nemmeno il gestore puo decidere', ! tmk_conv_can_decide() );
+	$t( 'link: dal link il gestore vede solo le tre colonne', 3 === count( tmk_conv_team_display_fields() ) );
+	$t( 'link: i moduli tornano al link, non alla pagina con la password', tmk_conv_team_url() === $GLOBALS['tmk_conv_link_view'] );
+	unset( $GLOBALS['tmk_conv_link_view'] );
+	$t( 'link: tolto il link, il gestore torna a decidere', tmk_conv_can_decide() );
+	delete_option( TMK_CONV_VIEW_OPTION );
+
 	// Indirizzo corto per i ristoranti
 	$t( 'indirizzo corto: /area-team/ e il registro sono diversi', untrailingslashit( home_url( '/area-team/' ) ) !== untrailingslashit( tmk_conv_team_url() ) );
 

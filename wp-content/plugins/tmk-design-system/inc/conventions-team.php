@@ -9,7 +9,44 @@ const TMK_CONV_MANAGER_ROLE = 'tmk_conv_manager';
 const TMK_CONV_DECIDE_CAP   = 'tmk_decide_conventions';
 
 function tmk_conv_team_url() {
+	// Dal link riservato i moduli e i collegamenti tornano al link stesso, non alla pagina con la password.
+	if ( ! empty( $GLOBALS['tmk_conv_link_view'] ) ) {
+		return (string) $GLOBALS['tmk_conv_link_view'];
+	}
 	return home_url( '/area-team/convenzioni/' );
+}
+
+/** Opzione che custodisce il codice segreto del link riservato per i ristoranti (assente = link spento). */
+const TMK_CONV_VIEW_OPTION = 'tmk_conv_view_token';
+
+function tmk_conv_view_token() {
+	$token = get_option( TMK_CONV_VIEW_OPTION, '' );
+	return is_string( $token ) && preg_match( '/^[a-f0-9]{40}$/', $token ) ? $token : '';
+}
+
+/** Indirizzo da dare ai ristoranti: apre la sola consultazione, senza account. Vuoto se il link e' spento. */
+function tmk_conv_view_link() {
+	$token = tmk_conv_view_token();
+	return '' === $token ? '' : home_url( '/area-team/consultazione/' . $token . '/' );
+}
+
+/** Crea, rigenera o spegne il link riservato. Solo per chi decide; torna al registro con l'esito. */
+function tmk_conv_team_handle_link( $action ) {
+	if ( ! tmk_conv_can_decide() ) {
+		wp_die( 'Questo account non può gestire il link di consultazione.', '', array( 'response' => 403 ) );
+	}
+	if ( 'link_disattiva' === $action ) {
+		delete_option( TMK_CONV_VIEW_OPTION );
+		$code = 'link_disattivato';
+	} elseif ( 'link_rigenera' === $action || '' === tmk_conv_view_token() ) {
+		$had  = '' !== tmk_conv_view_token();
+		update_option( TMK_CONV_VIEW_OPTION, bin2hex( random_bytes( 20 ) ), false );
+		$code = $had ? 'link_rigenerato' : 'link_creato';
+	} else {
+		$code = 'link_creato'; // «Crea» con un link gia' attivo non lo cambia: serve «Rigenera»
+	}
+	wp_safe_redirect( add_query_arg( 'esito', $code, tmk_conv_team_url() ) . '#link', 303 );
+	exit;
 }
 
 add_action( 'init', static function () {
@@ -157,7 +194,8 @@ function tmk_conv_team_query( $filters, $page, $export = false ) {
 		$select .= $wpdb->prepare( ' AND stato = %s', $stato_map[ $stato ] ?? 'pending' );
 	}
 	foreach ( array( 'dal', 'al' ) as $key ) {
-		if ( '' === $filters[ $key ] ) {
+		// Chi consulta non vede le date: non filtra nemmeno per quelle.
+		if ( '' === $filters[ $key ] || ! tmk_conv_can_decide() ) {
 			continue;
 		}
 		$date = DateTimeImmutable::createFromFormat( '!Y-m-d', $filters[ $key ], wp_timezone() );
@@ -173,7 +211,12 @@ function tmk_conv_team_query( $filters, $page, $export = false ) {
 	}
 	if ( '' !== $filters['q'] ) {
 		$like = '%' . $wpdb->esc_like( $filters['q'] ) . '%';
-		$select .= $wpdb->prepare( ' AND (azienda LIKE %s OR email LIKE %s OR id_richiesta LIKE %s)', $like, $like, $like );
+		if ( tmk_conv_can_decide() ) {
+			$select .= $wpdb->prepare( ' AND (azienda LIKE %s OR email LIKE %s OR id_richiesta LIKE %s)', $like, $like, $like );
+		} else {
+			// Chi consulta cerca solo per nome azienda: con email e ID la ricerca permetterebbe di "indovinare" dati che non vede.
+			$select .= $wpdb->prepare( ' AND azienda LIKE %s', $like );
+		}
 	}
 	$cities = array_values( array_filter( array_map( 'strval', (array) ( $filters['citta'] ?? array() ) ), 'strlen' ) );
 	if ( $cities ) {
@@ -213,6 +256,9 @@ function tmk_conv_team_query( $filters, $page, $export = false ) {
  */
 function tmk_conv_team_display_fields() {
 	$fields = tmk_conv_team_fields();
+	// Chi consulta (account di sola lettura o link riservato) vede solo azienda, stato e citta': e' la stessa regola
+	// per lo schermo e per l'Excel, che usa questo elenco.
+	$basic = array( 'azienda', 'stato', 'citta' );
 	$order  = array( 'azienda', 'stato', 'citta', 'created', 'decisione', 'email', 'dipendenti', 'settore', 'sito_web', 'source', 'id_richiesta', 'privacy', 'excel_total', 'mail' );
 	$out    = array();
 	foreach ( $order as $key ) {
@@ -220,7 +266,15 @@ function tmk_conv_team_display_fields() {
 			$out[ $key ] = $fields[ $key ];
 		}
 	}
-	return $out + $fields; // rete di sicurezza: un campo nuovo non sparisce dalla tabella
+	$all = $out + $fields; // rete di sicurezza: un campo nuovo non sparisce dalla tabella
+	if ( tmk_conv_can_decide() ) {
+		return $all;
+	}
+	$basic_fields = array_intersect_key( $all, array_flip( $basic ) );
+	if ( isset( $basic_fields['citta'] ) ) {
+		$basic_fields['citta'] = 'Città';
+	}
+	return $basic_fields;
 }
 
 /**
@@ -249,11 +303,15 @@ function tmk_conv_team_table( $rows, $total, $page ) {
 	// A schermo le colonne di tutti i giorni; il resto (settore, sito, origine, ID, privacy...) sta in «Altri dati»
 	// sotto il nome dell'azienda: tutto resta consultabile, ma la tabella entra nello schermo senza scorrere di lato.
 	// L'Excel invece ha tutte le colonne.
-	$main_keys = array( 'azienda', 'stato', 'citta', 'created', 'decisione', 'email', 'dipendenti' );
+	$main_keys = $can_decide ? array( 'azienda', 'stato', 'citta', 'created', 'decisione', 'email', 'dipendenti' ) : array_keys( $all );
 	$columns   = array_intersect_key( $all, array_flip( $main_keys ) );
-	$more      = array_diff_key( $all, $columns );
+	$more      = array_diff_key( $all, $columns ); // vuoto per chi consulta: ha gia' solo le tre colonne
 	?>
+	<?php if ( $can_decide ) : ?>
 	<p class="tmk-team-meta"><strong><?php echo esc_html( $total ); ?></strong> <?php echo 1 === (int) $total ? 'richiesta' : 'richieste'; ?> · dalla più recente, poi quelle senza data</p>
+	<?php else : ?>
+	<p class="tmk-team-meta"><strong><?php echo esc_html( $total ); ?></strong> <?php echo 1 === (int) $total ? 'convenzione attiva' : 'convenzioni attive'; ?></p>
+	<?php endif; ?>
 	<?php if ( $rows ) : ?>
 	<div class="scroll" tabindex="0" role="region" aria-label="Tabella richieste"><table class="tmk-team-table" role="table"><thead><tr role="row">
 	<?php foreach ( $columns as $label ) : ?><th scope="col" role="columnheader"><?php echo esc_html( $label ); ?></th><?php endforeach; ?>
@@ -262,6 +320,8 @@ function tmk_conv_team_table( $rows, $total, $page ) {
 	<?php foreach ( $rows as $row ) : ?><tr role="row"><?php foreach ( $columns as $key => $label ) : ?><td role="cell" data-key="<?php echo esc_attr( $key ); ?>" data-label="<?php echo esc_attr( $label ); ?>"><?php
 		if ( 'stato' === $key ) {
 			echo '<span class="st st-' . esc_attr( $row['stato_raw'] ?? '' ) . '">' . esc_html( $row[ $key ] ?? '' ) . '</span>';
+		} elseif ( 'citta' === $key ) {
+			echo esc_html( preg_replace( '/\s*,\s*/', ', ', (string) ( $row[ $key ] ?? '' ) ) ); // «Milano,Roma» -> «Milano, Roma»
 		} else {
 			echo esc_html( $row[ $key ] ?? '' );
 		}
@@ -306,9 +366,23 @@ add_action( 'template_redirect', static function () {
 }, -1 );
 
 add_action( 'template_redirect', static function () {
-	$path = wp_parse_url( wp_unslash( $_SERVER['REQUEST_URI'] ?? '' ), PHP_URL_PATH );
-	if ( untrailingslashit( (string) $path ) !== untrailingslashit( wp_parse_url( tmk_conv_team_url(), PHP_URL_PATH ) ) ) {
-		return;
+	$path      = untrailingslashit( (string) wp_parse_url( wp_unslash( $_SERVER['REQUEST_URI'] ?? '' ), PHP_URL_PATH ) );
+	$is_main   = untrailingslashit( (string) wp_parse_url( home_url( '/area-team/convenzioni/' ), PHP_URL_PATH ) ) === $path;
+	$link_mode = false;
+	if ( ! $is_main ) {
+		// Link riservato per i ristoranti: /area-team/consultazione/{codice}/. Un codice sbagliato o un link spento
+		// non rivelano niente: si esce e WordPress risponde col suo normale 404.
+		$base = untrailingslashit( (string) wp_parse_url( home_url( '/area-team/consultazione/' ), PHP_URL_PATH ) ) . '/';
+		if ( 0 !== strpos( $path, $base ) ) {
+			return;
+		}
+		$given = substr( $path, strlen( $base ) );
+		$token = tmk_conv_view_token();
+		if ( '' === $token || ! is_string( $given ) || ! hash_equals( $token, $given ) ) {
+			return;
+		}
+		$link_mode                     = true;
+		$GLOBALS['tmk_conv_link_view'] = home_url( '/area-team/consultazione/' . $token . '/' );
 	}
 	nocache_headers();
 	header( 'Cache-Control: private, no-store, max-age=0, must-revalidate' );
@@ -316,20 +390,31 @@ add_action( 'template_redirect', static function () {
 	header( 'Referrer-Policy: no-referrer' );
 	header( 'X-Content-Type-Options: nosniff' );
 	header( 'X-Frame-Options: DENY' );
-	if ( ! is_user_logged_in() ) {
-		auth_redirect();
-		exit;
-	}
-	if ( ! current_user_can( TMK_CONV_TEAM_CAP ) && ! current_user_can( 'manage_options' ) ) {
-		wp_die( 'Accesso riservato al team convenzioni.', '', array( 'response' => 403 ) );
+	if ( ! $link_mode ) {
+		if ( ! is_user_logged_in() ) {
+			auth_redirect();
+			exit;
+		}
+		if ( ! current_user_can( TMK_CONV_TEAM_CAP ) && ! current_user_can( 'manage_options' ) ) {
+			wp_die( 'Accesso riservato al team convenzioni.', '', array( 'response' => 403 ) );
+		}
 	}
 	$action = tmk_conv_team_post( 'azione' );
-	if ( 'POST' === $_SERVER['REQUEST_METHOD'] && ! wp_verify_nonce( tmk_conv_team_post( '_wpnonce' ), 'tmk_team_read' ) ) {
+	if ( $link_mode ) {
+		// Solo lettura: l'unica cosa che si puo' chiedere e' l'elenco (o il suo Excel). Nessuna azione che modifichi
+		// qualcosa e quindi nessun bisogno del controllo di sessione.
+		if ( ! in_array( $action, array( 'lista', 'xlsx' ), true ) ) {
+			$action = '';
+		}
+	} elseif ( 'POST' === $_SERVER['REQUEST_METHOD'] && ! wp_verify_nonce( tmk_conv_team_post( '_wpnonce' ), 'tmk_team_read' ) ) {
 		wp_die( 'Sessione scaduta. Riapri il registro.', '', array( 'response' => 403 ) );
 	}
 	// 1.25.0 — accetta / rifiuta / reinvia l'email di esito: risponde con un redirect e termina.
-	if ( 'POST' === $_SERVER['REQUEST_METHOD'] && in_array( $action, array( 'decidi', 'reinvia' ), true ) ) {
+	if ( ! $link_mode && 'POST' === $_SERVER['REQUEST_METHOD'] && in_array( $action, array( 'decidi', 'reinvia' ), true ) ) {
 		tmk_conv_team_handle_decision( $action );
+	}
+	if ( ! $link_mode && 'POST' === $_SERVER['REQUEST_METHOD'] && in_array( $action, array( 'link_crea', 'link_rigenera', 'link_disattiva' ), true ) ) {
+		tmk_conv_team_handle_link( $action );
 	}
 	status_header( 200 );
 	$filters = array();
@@ -337,8 +422,15 @@ add_action( 'template_redirect', static function () {
 		$filters[ $key ] = tmk_conv_team_post( $key );
 	}
 	$filters['citta'] = tmk_conv_team_post_cities();
-	// Chi decide parte dalle richieste in attesa; chi consulta vede sempre e solo le attive.
-	$filters['stato'] = tmk_conv_can_decide() ? ( '' === $filters['stato'] ? 'in_attesa' : $filters['stato'] ) : 'attive';
+	// Chi decide parte da tutte le voci (le richieste da decidere sono le piu' recenti, quindi in cima); chi consulta
+	// vede sempre e solo le attive, senza date e senza ricerca su email e ID.
+	if ( tmk_conv_can_decide() ) {
+		$filters['stato'] = '' === $filters['stato'] ? 'tutte' : $filters['stato'];
+	} else {
+		$filters['stato'] = 'attive';
+		$filters['dal']   = '';
+		$filters['al']    = '';
+	}
 	$page = max( 1, (int) tmk_conv_team_post( 'pagina' ) );
 	if ( 'xlsx' === $action ) {
 		require_once __DIR__ . '/conventions-team-xlsx.php';
