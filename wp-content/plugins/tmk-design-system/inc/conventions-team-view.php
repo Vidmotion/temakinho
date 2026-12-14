@@ -71,6 +71,7 @@ $tmk_logo = function_exists( 'tmk_get_logo_svg_markup' ) ? tmk_get_logo_svg_mark
 	<a class="tmk-team-reset" href="<?php echo esc_url( tmk_conv_team_url() ); ?>">Azzera i filtri</a>
 	<button class="tmk-cta tmk-cta--secondary tmk-team-filters__export" type="submit" name="azione" value="xlsx">Scarica Excel</button>
 </div>
+<?php if ( $tmk_decide ) : ?><p class="tmk-team-hint tmk-team-export-note">L’Excel contiene le convenzioni attive nel foglio «Convenzioni». Lo storico delle rifiutate è nel foglio nascosto «Rifiutate» (in Excel: tasto destro su una scheda, «Scopri»).</p><?php endif; ?>
 </form>
 
 <div id="results"><?php tmk_conv_team_table( $rows, $total, $page ); ?></div>
