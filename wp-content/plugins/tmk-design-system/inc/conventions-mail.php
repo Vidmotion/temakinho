@@ -42,7 +42,8 @@ function tmk_conv_mail_image_path( $key ) {
 /**
  * Indirizzo dell'immagine. All'invio (flag "inline") e' un riferimento cid: alla foto allegata al messaggio,
  * quindi si vede anche quando il programma di posta blocca le immagini esterne. Nelle anteprime e se il
- * file manca ricade sull'URL pubblico.
+ * file manca ricade sull'URL pubblico. Nel template va stampato con esc_attr(), MAI con esc_url():
+ * WordPress non ammette il protocollo cid: e lo toglierebbe, lasciando un src rotto.
  */
 function tmk_conv_mail_src( $key ) {
 	$path = tmk_conv_mail_image_path( $key );
@@ -143,7 +144,7 @@ a{color:#EC6723;}
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#F7F1E3;"><tr><td class="tmk-outer" align="center" style="padding:28px 12px 40px;">
 <table role="presentation" class="tmk-card" width="600" cellspacing="0" cellpadding="0" border="0" style="width:100%;max-width:600px;background:#ffffff;border-radius:14px;"><tr><td class="tmk-wrap" style="padding:34px 36px 34px;<?php echo esc_attr( $font ); ?>color:#2A2A2A;">
 
-<div style="text-align:center;margin:0 0 18px;"><img src="<?php echo esc_url( tmk_conv_mail_src( 'logo' ) ); ?>" width="340" height="150" alt="Temakinho" style="display:inline-block;width:340px;max-width:100%;height:auto;"></div>
+<div style="text-align:center;margin:0 0 18px;"><img src="<?php echo esc_attr( tmk_conv_mail_src( 'logo' ) ); ?>" width="340" height="150" alt="Temakinho" style="display:inline-block;width:340px;max-width:100%;height:auto;"></div>
 
 <?php echo $inner_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- gia' composto con funzioni di escape ?>
 
@@ -180,22 +181,22 @@ function tmk_conv_mail_accepted_html( array $cities, $timestamp ) {
 	$title  = 'display:block;width:100%;max-width:528px;height:auto;margin:0 auto;';
 	ob_start();
 	?>
-<img src="<?php echo esc_url( tmk_conv_mail_src( 'titolo' ) ); ?>" width="528" height="225" alt="AVETE IL 15% DI SCONTO* DA TEMAKINHO. USATELO!" style="<?php echo esc_attr( $title ); ?>margin-bottom:14px;">
+<img src="<?php echo esc_attr( tmk_conv_mail_src( 'titolo' ) ); ?>" width="528" height="225" alt="AVETE IL 15% DI SCONTO* DA TEMAKINHO. USATELO!" style="<?php echo esc_attr( $title ); ?>margin-bottom:14px;">
 
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 26px;"><tr>
 <td bgcolor="#FFF4E8" style="background:#FFF4E8;border-radius:10px;border-left:5px solid #EC6723;padding:18px 22px;">
 <p class="tmk-text" style="<?php echo esc_attr( $font ); ?>font-size:18px;line-height:27px;font-weight:400;color:#2A2A2A;margin:0;text-align:left;">La vostra azienda è <strong style="font-weight:900;<?php echo esc_attr( $orange ); ?>">convenzionata con Temakinho</strong>: da <strong style="font-weight:900;<?php echo esc_attr( $orange ); ?>"><?php echo esc_html( tmk_conv_mail_date_text( $timestamp ) ); ?></strong> avete diritto al 15% di sconto <?php echo $where; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- gia' escapato sopra ?>.</p>
 </td></tr></table>
 
-<img src="<?php echo esc_url( tmk_conv_mail_src( 'hero' ) ); ?>" width="528" height="297" alt="Poke bowl Temakinho, pausa pranzo" style="<?php echo esc_attr( $img ); ?>">
+<img src="<?php echo esc_attr( tmk_conv_mail_src( 'hero' ) ); ?>" width="528" height="297" alt="Poke bowl Temakinho, pausa pranzo" style="<?php echo esc_attr( $img ); ?>">
 
-<img src="<?php echo esc_url( tmk_conv_mail_src( 'menu' ) ); ?>" width="528" height="68" alt="–15% SUL MENU ALLA CARTA*" style="<?php echo esc_attr( $title ); ?>margin-top:26px;margin-bottom:8px;">
+<img src="<?php echo esc_attr( tmk_conv_mail_src( 'menu' ) ); ?>" width="528" height="68" alt="–15% SUL MENU ALLA CARTA*" style="<?php echo esc_attr( $title ); ?>margin-top:26px;margin-bottom:8px;">
 
 <p class="tmk-text" style="<?php echo esc_attr( $text ); ?>">Per la tua <strong style="font-weight:900;<?php echo esc_attr( $orange ); ?>">pausa pranzo</strong> o per una <strong style="font-weight:900;<?php echo esc_attr( $orange ); ?>">cena fuori</strong>, basta mostrare il <strong style="font-weight:900;">badge aziendale</strong> o la <strong style="font-weight:900;">mail istituzionale</strong>.</p>
 
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 26px;"><tr>
-<td class="tmk-duo" width="50%" valign="top" style="padding:0 7px 0 0;"><img src="<?php echo esc_url( tmk_conv_mail_src( 'duo_1' ) ); ?>" width="260" height="146" alt="Pausa pranzo da Temakinho" style="<?php echo esc_attr( $img ); ?>"></td>
-<td class="tmk-duo" width="50%" valign="top" style="padding:0 0 0 7px;"><img src="<?php echo esc_url( tmk_conv_mail_src( 'duo_2' ) ); ?>" width="260" height="146" alt="Edamame e bowl Temakinho" style="<?php echo esc_attr( $img ); ?>"></td>
+<td class="tmk-duo" width="50%" valign="top" style="padding:0 7px 0 0;"><img src="<?php echo esc_attr( tmk_conv_mail_src( 'duo_1' ) ); ?>" width="260" height="146" alt="Pausa pranzo da Temakinho" style="<?php echo esc_attr( $img ); ?>"></td>
+<td class="tmk-duo" width="50%" valign="top" style="padding:0 0 0 7px;"><img src="<?php echo esc_attr( tmk_conv_mail_src( 'duo_2' ) ); ?>" width="260" height="146" alt="Edamame e bowl Temakinho" style="<?php echo esc_attr( $img ); ?>"></td>
 </tr></table>
 
 <p class="tmk-text" style="<?php echo esc_attr( $text ); ?>"><strong style="font-weight:900;">Forse lo sapevate già.</strong><br><strong style="font-weight:900;<?php echo esc_attr( $orange ); ?>">Ma un 15% merita un promemoria.</strong></p>
