@@ -25,6 +25,10 @@ RUN a2enmod rewrite
 # wp-content/plugins e' un volume persistente.
 COPY wp-content/plugins/tmk-design-system/ /usr/src/tmk/plugins/tmk-design-system/
 
+# STAGING (solo branch `staging-convenzioni`, mai su `main`): aggiunta che si accende SOLO con
+# TMK_STAGING=1 nell'ambiente. Dati di prova, posta verso una casella di test, noindex.
+COPY ops/convenzioni/staging/tmk-conv-staging.php /usr/src/tmk/mu-plugins/tmk-conv-staging.php
+
 # Archivio riservato dei CV: FUORI dalla webroot (/var/www/html), su un volume dedicato
 # (temakinho_private, vedi docker-compose.yml). Creato qui con proprietario www-data perche' un
 # volume nominato nuovo eredita proprietario e permessi della cartella dell'immagine.
@@ -47,6 +51,10 @@ mkdir -p "$target"
 rm -rf "$target/tmk-design-system"
 cp -a /usr/src/tmk/plugins/tmk-design-system "$target/tmk-design-system"
 chown -R www-data:www-data "$target/tmk-design-system"
+
+mkdir -p /var/www/html/wp-content/mu-plugins
+cp -a /usr/src/tmk/mu-plugins/tmk-conv-staging.php /var/www/html/wp-content/mu-plugins/tmk-conv-staging.php
+chown www-data:www-data /var/www/html/wp-content/mu-plugins/tmk-conv-staging.php
 
 # Archivio CV: utilizzabile SOLO se /var/www/tmk-private e' davvero un volume montato. Il plugin
 # accetta un CV solo se trova .tmk-persistent, che viene scritto qui e soltanto in quel caso: senza

@@ -32,6 +32,16 @@ services:
       # ogni valore non vuoto, incluso "0".
       WORDPRESS_DEBUG: ${WORDPRESS_DEBUG:-}
 
+      # STAGING (branch `staging-convenzioni`): vuote = inerti, vedi ops/convenzioni/staging/.
+      TMK_STAGING: ${TMK_STAGING:-}
+      TMK_STAGING_SEED: ${TMK_STAGING_SEED:-}
+      TMK_STAGING_USERS_PASSWORD: ${TMK_STAGING_USERS_PASSWORD:-}
+      TMK_TEST_MAILBOX: ${TMK_TEST_MAILBOX:-}
+      TMK_SMTP_HOST: ${TMK_SMTP_HOST:-}
+      TMK_SMTP_PORT: ${TMK_SMTP_PORT:-}
+      TMK_SMTP_USER: ${TMK_SMTP_USER:-}
+      TMK_SMTP_PASS: ${TMK_SMTP_PASS:-}
+
       # Salt e chiavi: valorizzati in Dokploy, mai in Git.
       WORDPRESS_AUTH_KEY: ${WORDPRESS_AUTH_KEY}
       WORDPRESS_SECURE_AUTH_KEY: ${WORDPRESS_SECURE_AUTH_KEY}

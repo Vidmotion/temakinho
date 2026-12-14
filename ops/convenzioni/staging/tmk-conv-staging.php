@@ -1,0 +1,124 @@
+<?php
+/**
+ * Plugin Name: TMK Convenzioni — staging (SOLO STAGING)
+ * Description: Prepara lo staging del registro convenzioni: dati di prova, posta vera verso una casella di test, noindex. Si accende solo con TMK_STAGING=1 nell'ambiente: senza quella variabile non fa nulla. Vive solo sul branch `staging-convenzioni`, mai su `main`.
+ *
+ * Perche' esiste: lo staging e' un WordPress nuovo, senza Elementor Pro e senza i dati dei clienti.
+ * Il registro legge le richieste dalle tabelle di Elementor Pro (e_submissions); qui le crea con le
+ * sole colonne che il registro usa e le riempie con aziende inventate. Nessun dato reale.
+ *
+ * Variabili d'ambiente (le imposta Dokploy, nessuna e' scritta nel codice):
+ *   TMK_STAGING=1                 accende tutto questo file
+ *   TMK_STAGING_SEED=1            crea le tabelle e le richieste di prova, una volta sola
+ *   TMK_STAGING_USERS_PASSWORD    password dei due utenti di prova (gestore, lettore); senza, non li crea
+ *   TMK_TEST_MAILBOX              indirizzo che riceve TUTTE le email di esito e che le invia
+ *   TMK_SMTP_HOST / _PORT / _USER / _PASS   server SMTP (Brevo); senza, le email non partono
+ */
+defined( 'ABSPATH' ) || exit;
+
+if ( '1' !== (string) getenv( 'TMK_STAGING' ) ) {
+	return;
+}
+
+if ( ! defined( 'TMK_STAGING' ) ) {
+	define( 'TMK_STAGING', true );
+}
+
+/* Mai indicizzabile. */
+add_filter( 'wp_robots', 'wp_robots_no_robots' );
+add_action( 'send_headers', static function () {
+	header( 'X-Robots-Tag: noindex, nofollow, noarchive' );
+} );
+
+/* Una sola casella per tutto: mittente e destinatario. Il referente dell'azienda non riceve mai nulla. */
+$tmk_stg_mailbox = trim( (string) getenv( 'TMK_TEST_MAILBOX' ) );
+if ( is_email( $tmk_stg_mailbox ) ) {
+	add_filter( 'tmk_conv_sender_email', static function () use ( $tmk_stg_mailbox ) {
+		return $tmk_stg_mailbox;
+	} );
+	add_filter( 'tmk_conv_outcome_recipient', static function () use ( $tmk_stg_mailbox ) {
+		return $tmk_stg_mailbox;
+	} );
+}
+
+/* Invio vero via SMTP (Brevo). Le credenziali arrivano solo dall'ambiente. */
+add_action( 'phpmailer_init', static function ( $mailer ) {
+	$host = trim( (string) getenv( 'TMK_SMTP_HOST' ) );
+	if ( '' === $host ) {
+		return;
+	}
+	$mailer->isSMTP();
+	$mailer->Host       = $host;
+	$mailer->Port       = (int) ( getenv( 'TMK_SMTP_PORT' ) ?: 587 );
+	$mailer->SMTPAuth   = true;
+	$mailer->Username   = (string) getenv( 'TMK_SMTP_USER' );
+	$mailer->Password   = (string) getenv( 'TMK_SMTP_PASS' );
+	$mailer->SMTPSecure = 587 === $mailer->Port ? 'tls' : 'ssl';
+}, PHP_INT_MAX - 1 );
+
+/* Banner nel pannello: chi ci entra sa che non e' produzione. */
+add_action( 'admin_notices', static function () {
+	echo '<div class="notice notice-warning"><p><strong>STAGING convenzioni.</strong> Dati inventati, email dirottate su una casella di prova. Non è il sito del cliente.</p></div>';
+} );
+
+/* Attiva il plugin e prepara i dati di prova (una sola volta, dopo l'installazione di WordPress). */
+add_action( 'init', static function () {
+	if ( ! is_blog_installed() ) {
+		return;
+	}
+	$plugin = 'tmk-design-system/tmk-design-system.php';
+	if ( ! function_exists( 'is_plugin_active' ) ) {
+		require_once ABSPATH . 'wp-admin/includes/plugin.php';
+	}
+	if ( ! is_plugin_active( $plugin ) && file_exists( WP_PLUGIN_DIR . '/' . $plugin ) ) {
+		activate_plugin( $plugin );
+		return; // il plugin si carica alla richiesta successiva
+	}
+	if ( '1' !== (string) getenv( 'TMK_STAGING_SEED' ) || get_option( 'tmk_staging_seeded' ) || ! function_exists( 'tmk_conv_decisions_install' ) ) {
+		return;
+	}
+	tmk_stg_seed();
+	update_option( 'tmk_staging_seeded', gmdate( 'c' ), false );
+}, 20 );
+
+function tmk_stg_seed() {
+	global $wpdb;
+	$p       = $wpdb->prefix;
+	$charset = $wpdb->get_charset_collate();
+	// Le sole colonne che il registro legge dalle tabelle di Elementor Pro.
+	$wpdb->query( "CREATE TABLE IF NOT EXISTS {$p}e_submissions (id bigint unsigned NOT NULL AUTO_INCREMENT PRIMARY KEY, element_id varchar(20), status varchar(20), created_at_gmt datetime) $charset" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	$wpdb->query( "CREATE TABLE IF NOT EXISTS {$p}e_submissions_values (id bigint unsigned NOT NULL AUTO_INCREMENT PRIMARY KEY, submission_id bigint unsigned, `key` varchar(60), value longtext, KEY submission_id (submission_id)) $charset" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+	// Le richieste arrivate dopo questa data sono "in attesa", prima sono "precedenti".
+	update_option( 'tmk_conv_decisions_since', gmdate( 'Y-m-d H:i:s', strtotime( '-10 days' ) ), false );
+
+	$now  = time();
+	$demo = array(
+		array( '-12 days', 'Alfa Srl', 'Milano' ),
+		array( '-6 days', 'Beta SpA', 'Milano, Roma' ),
+		array( '-4 days', 'Gamma Srl', 'Rimini' ),
+		array( '-3 days', 'Delta Srl', 'Bologna, Reggio Calabria, Rimini' ),
+		array( '-2 days', 'Epsilon Studio', 'Roma' ),
+		array( '-1 days', 'Zeta Consulting', 'Milano, Bologna' ),
+	);
+	foreach ( $demo as $i => $r ) {
+		$id = $i + 1;
+		$wpdb->insert( "{$p}e_submissions", array( 'element_id' => '9fc0788', 'status' => 'new', 'created_at_gmt' => gmdate( 'Y-m-d H:i:s', strtotime( $r[0], $now ) ) ) );
+		$sid = (int) $wpdb->insert_id;
+		foreach ( array( 'azienda' => $r[1], 'email' => 'referente' . $id . '@example.com', 'citta' => $r[2], 'dipendenti' => (string) ( 20 * $id ), 'settore' => 'Prova', 'sito_web' => '', 'id_richiesta' => 'CONV-STG-' . $id, 'privacy' => 'on' ) as $k => $v ) {
+			$wpdb->insert( "{$p}e_submissions_values", array( 'submission_id' => $sid, 'key' => $k, 'value' => $v ) );
+		}
+	}
+	tmk_conv_team_install_history();
+	$wpdb->insert( tmk_conv_team_history_table(), array( 'source_row' => 1, 'activation_gmt' => gmdate( 'Y-m-d H:i:s', strtotime( '-60 days', $now ) ), 'azienda' => 'Storica Srl', 'email' => 'storica@example.com', 'citta' => 'Roma', 'dipendenti' => '10', 'excel_total' => '' ) );
+	tmk_conv_decisions_install();
+
+	$pass = (string) getenv( 'TMK_STAGING_USERS_PASSWORD' );
+	if ( '' !== $pass ) {
+		foreach ( array( 'lettore' => TMK_CONV_TEAM_ROLE, 'gestore' => TMK_CONV_MANAGER_ROLE ) as $login => $role ) {
+			if ( ! get_user_by( 'login', $login ) ) {
+				wp_insert_user( array( 'user_login' => $login, 'user_pass' => $pass, 'user_email' => $login . '@example.com', 'role' => $role ) );
+			}
+		}
+	}
+}
