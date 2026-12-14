@@ -74,12 +74,40 @@ add_action( 'init', static function () {
 		activate_plugin( $plugin );
 		return; // il plugin si carica alla richiesta successiva
 	}
-	if ( '1' !== (string) getenv( 'TMK_STAGING_SEED' ) || get_option( 'tmk_staging_seeded' ) || ! function_exists( 'tmk_conv_decisions_install' ) ) {
+	if ( '1' !== (string) getenv( 'TMK_STAGING_SEED' ) || ! function_exists( 'tmk_conv_decisions_install' ) ) {
+		return;
+	}
+	if ( get_option( 'tmk_staging_seeded' ) ) {
+		// Una volta sola: toglie le copie create se due richieste hanno inserito i dati insieme.
+		if ( ! get_option( 'tmk_staging_deduped' ) && add_option( 'tmk_staging_deduped_lock', gmdate( 'c' ), '', 'no' ) ) {
+			tmk_stg_dedupe();
+			update_option( 'tmk_staging_deduped', gmdate( 'c' ), false );
+		}
+		return;
+	}
+	// Blocco atomico: add_option fallisce se la riga esiste gia', quindi parte una sola richiesta.
+	if ( ! add_option( 'tmk_staging_seeding', gmdate( 'c' ), '', 'no' ) ) {
 		return;
 	}
 	tmk_stg_seed();
 	update_option( 'tmk_staging_seeded', gmdate( 'c' ), false );
+	update_option( 'tmk_staging_deduped', gmdate( 'c' ), false ); // appena creati: niente da ripulire
 }, 20 );
+
+/* Elimina le richieste doppie (stesso id_richiesta) e le attivazioni storiche doppie, tenendo la piu' vecchia. */
+function tmk_stg_dedupe() {
+	global $wpdb;
+	$p    = $wpdb->prefix;
+	$dups = $wpdb->get_col( "SELECT v.submission_id FROM {$p}e_submissions_values v WHERE v.`key` = 'id_richiesta' AND v.submission_id NOT IN (SELECT MIN(submission_id) FROM {$p}e_submissions_values WHERE `key` = 'id_richiesta' GROUP BY value)" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	foreach ( array_map( 'intval', $dups ) as $sid ) {
+		$wpdb->delete( "{$p}e_submissions_values", array( 'submission_id' => $sid ) );
+		$wpdb->delete( "{$p}e_submissions", array( 'id' => $sid ) );
+	}
+	if ( function_exists( 'tmk_conv_team_history_table' ) ) {
+		$t = tmk_conv_team_history_table();
+		$wpdb->query( "DELETE h FROM {$t} h JOIN (SELECT azienda, MIN(source_row) AS keep_row FROM {$t} GROUP BY azienda) k ON h.azienda = k.azienda AND h.source_row <> k.keep_row" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	}
+}
 
 function tmk_stg_seed() {
 	global $wpdb;
