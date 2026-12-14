@@ -53,3 +53,26 @@ add_filter(
 	10,
 	2
 );
+
+/**
+ * Elementor conserva il codice HTML gia' compilato dei widget (cache degli elementi) e, quando lo trova,
+ * non passa piu' dal filtro qui sopra: il footer gia' in cache non mostrerebbe il pulsante fino alla scadenza
+ * della cache. Alla prima richiesta dopo il rilascio la svuotiamo una volta sola; il numero in coda al
+ * nome serve per ripeterlo, se un giorno il pulsante cambia.
+ */
+add_action(
+	'init',
+	static function () {
+		$marker = 'tmk_footer_convention_link_cache_1';
+		if ( get_option( $marker ) || ! class_exists( '\Elementor\Plugin' ) ) {
+			return;
+		}
+		$plugin = \Elementor\Plugin::$instance;
+		if ( ! isset( $plugin->files_manager ) ) {
+			return;
+		}
+		$plugin->files_manager->clear_cache();
+		update_option( $marker, gmdate( 'c' ), false );
+	},
+	99
+);
