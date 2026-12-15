@@ -212,11 +212,6 @@ function tmk_ds_enqueue_design_system() {
 	wp_register_script( 'tmk-menu-hub-js', TMK_DS_URL . 'js/pages/menu-hub.js', array(), TMK_DS_VERSION, true );
 	wp_enqueue_script( 'tmk-menu-hub-js' );
 
-	// Menu degli aeroporti (Fiumicino, Linate): ingrandisce il PDF su telefono. Esce subito se il body
-	// non porta .tmk-airport-menu, quindi non fa nulla sulle altre pagine.
-	wp_register_script( 'tmk-airport-menu-js', TMK_DS_URL . 'js/pages/airport-menu.js', array(), TMK_DS_VERSION, true );
-	wp_enqueue_script( 'tmk-airport-menu-js' );
-
 	// Refinements runtime — terminal layer, mirrors css/refinements/shell.css. Declared after
 	// tmk-reveal-js because it hands that observer its targets: it tags the shell's blocks with
 	// the DS reveal classes at parse time, while reveal.js only starts observing on

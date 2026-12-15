@@ -3,19 +3,29 @@
    qui perche' il visualizzatore PDF e' un plugin esterno. Tutto e' agganciato a body.tmk-airport-menu:
    nessuna altra pagina e' toccata. Solo token. */
 
+/* Barra sopra il PDF: Indietro (verso il ristorante) e, sotto, i due pulsanti lingua. */
+.tmk-airport-bar{display:grid;gap:var(--space-2);padding:var(--space-2) var(--page-gutter) var(--space-3);max-width:var(--container-body);margin-inline:auto}
+
+/* Indietro: un pulsante vero ma piu' leggero delle lingue (niente riquadro pieno), alto 44px come ogni
+   bersaglio da toccare. Hello Elementor sottolinea i link dentro .page-content (0,1,1): qui si vince con (0,2,0). */
+.tmk-airport-bar .tmk-airport-back{justify-self:start;display:inline-flex;align-items:center;gap:var(--space-2);min-height:44px;padding:0 var(--space-4) 0 var(--space-3);margin-inline-start:calc(var(--space-3) * -1);border-radius:var(--radius-soft);color:var(--color-text-primary);font-family:var(--font-structure);font-weight:var(--weight-structure-bold);font-size:var(--text-body);line-height:1;text-decoration:none;transition:background var(--motion-feedback) var(--ease-out)}
+.tmk-airport-back:hover{background:var(--color-surface-sunken)}
+.tmk-airport-back:focus-visible{outline:var(--focus-ring);outline-offset:2px}
+.tmk-airport-back__icon{flex:0 0 auto}
+
 /* Pulsanti lingua: due bersagli grandi e uguali, affiancati anche sul telefono. */
-.tmk-airport-lang{display:flex;gap:var(--space-3);padding:var(--space-4) var(--page-gutter) var(--space-3);max-width:var(--container-body);margin-inline:auto}
+.tmk-airport-lang{display:flex;gap:var(--space-3)}
 .tmk-airport-lang__btn{flex:1 1 0;display:flex;align-items:center;justify-content:center;min-height:52px;padding:var(--space-3) var(--space-4);border:1.5px solid var(--color-text-primary);border-radius:var(--radius-soft);background:var(--color-surface-raised);color:var(--color-text-primary);font-family:var(--font-voice);font-size:var(--text-h4);line-height:1;letter-spacing:var(--tracking-voice);text-transform:uppercase;text-decoration:none;transition:background var(--motion-feedback) var(--ease-out),color var(--motion-feedback) var(--ease-out)}
-/* Hello Elementor sottolinea ogni link dentro .page-content a specificita' (0,1,1): qui si vince con (0,2,0). */
+/* Stessa ragione: (0,2,0) contro la sottolineatura del tema. */
 .tmk-airport-lang .tmk-airport-lang__btn{text-decoration:none}
 .tmk-airport-lang__btn:hover{background:var(--color-surface-sunken)}
 .tmk-airport-lang__btn.is-current{background:var(--color-text-primary);color:var(--color-text-inverse)}
 .tmk-airport-lang__btn:focus-visible{outline:var(--focus-ring);outline-offset:2px}
 
-/* Il visualizzatore occupa tutto lo spazio rimasto sotto intestazione e pulsanti. La regola della
+/* Il visualizzatore occupa tutto lo spazio rimasto sotto intestazione e barra. La regola della
    pagina (.tmk-menu-flipbook ... height:clamp(...) !important) viene stampata dopo questo foglio:
    serve una specificita' maggiore, non un altro !important. */
-body.tmk-airport-menu .tmk-menu-flipbook ._3d-flip-book.fb3d-fullscreen-mode{height:clamp(440px,calc(100dvh - 190px),1200px) !important}
+body.tmk-airport-menu .tmk-menu-flipbook ._3d-flip-book.fb3d-fullscreen-mode{height:clamp(440px,calc(100dvh - 250px),1200px) !important}
 
 /* Telefono: il PDF e' una pagina verticale 9:16 pensata per stare a tutta larghezza. Il visualizzatore
    la adatta all'ALTEZZA che gli si da' (lascia ~13% di margine e la barra in basso), quindi l'altezza si
@@ -26,5 +36,7 @@ body.tmk-airport-menu .tmk-menu-flipbook ._3d-flip-book.fb3d-fullscreen-mode{hei
 	body.tmk-airport-menu .tmk-menu-flipbook ._3d-flip-book.fb3d-fullscreen-mode{height:clamp(520px,calc(100vw * 1.95),1000px) !important}
 }
 
-/* Il menu in testa ha solo due voci: niente freccia ne' sottomenu, le voci stanno centrate. */
-body.tmk-airport-menu #tmk-header .elementor-nav-menu .sub-arrow{display:none}
+/* Il menu in testa non c'e': su queste pagine il cliente ha solo Indietro, le lingue e il PDF. Resta il
+   logo (home) e "Prenota ora". Il filtro PHP ha gia' svuotato le voci; qui si toglie il contenitore vuoto
+   col suo burger, cosi' non resta un pulsante che apre il nulla. */
+body.tmk-airport-menu #tmk-header .elementor-widget-nav-menu{display:none}
