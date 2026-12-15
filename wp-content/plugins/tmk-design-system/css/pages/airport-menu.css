@@ -1,0 +1,21 @@
+/* Menu degli aeroporti (Fiumicino, Linate) — inc/airport-menus.php.
+   Una sola pagina-tipo per quattro URL: la regola "solo se non si costruisce dai componenti" vale
+   qui perche' il visualizzatore PDF e' un plugin esterno. Tutto e' agganciato a body.tmk-airport-menu:
+   nessuna altra pagina e' toccata. Solo token. */
+
+/* Pulsanti lingua: due bersagli grandi e uguali, affiancati anche sul telefono. */
+.tmk-airport-lang{display:flex;gap:var(--space-3);padding:var(--space-4) var(--page-gutter) var(--space-3);max-width:var(--container-body);margin-inline:auto}
+.tmk-airport-lang__btn{flex:1 1 0;display:flex;align-items:center;justify-content:center;min-height:52px;padding:var(--space-3) var(--space-4);border:1.5px solid var(--color-text-primary);border-radius:var(--radius-soft);background:var(--color-surface-raised);color:var(--color-text-primary);font-family:var(--font-voice);font-size:var(--text-h4);line-height:1;letter-spacing:var(--tracking-voice);text-transform:uppercase;text-decoration:none;transition:background var(--motion-feedback) var(--ease-out),color var(--motion-feedback) var(--ease-out)}
+/* Hello Elementor sottolinea ogni link dentro .page-content a specificita' (0,1,1): qui si vince con (0,2,0). */
+.tmk-airport-lang .tmk-airport-lang__btn{text-decoration:none}
+.tmk-airport-lang__btn:hover{background:var(--color-surface-sunken)}
+.tmk-airport-lang__btn.is-current{background:var(--color-text-primary);color:var(--color-text-inverse)}
+.tmk-airport-lang__btn:focus-visible{outline:var(--focus-ring);outline-offset:2px}
+
+/* Il visualizzatore occupa tutto lo spazio rimasto sotto intestazione e pulsanti. La regola della
+   pagina (.tmk-menu-flipbook ... height:clamp(...) !important) viene stampata dopo questo foglio:
+   serve una specificita' maggiore, non un altro !important. */
+body.tmk-airport-menu .tmk-menu-flipbook ._3d-flip-book.fb3d-fullscreen-mode{height:clamp(440px,calc(100dvh - 190px),1200px) !important}
+
+/* Il menu in testa ha solo due voci: niente freccia ne' sottomenu, le voci stanno centrate. */
+body.tmk-airport-menu #tmk-header .elementor-nav-menu .sub-arrow{display:none}

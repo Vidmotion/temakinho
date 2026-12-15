@@ -98,6 +98,8 @@ require_once TMK_DS_PATH . 'inc/event-blocks.php';
 
 // Careers — Careers Hub (/lavora-con-noi/) + Job Detail (/lavora-con-noi/{slug}/) over the `job` CPT.
 require_once TMK_DS_PATH . 'inc/careers-render.php';
+// Menu degli aeroporti (Fiumicino, Linate): menu in testa ridotto a ITALIANO / ENGLISH + pulsanti lingua.
+require_once TMK_DS_PATH . 'inc/airport-menus.php';
 // Candidature riservate: archivio CV fuori dalla webroot, ruolo "Consultazione CV", download protetto.
 require_once TMK_DS_PATH . 'inc/cv-access.php';
 // Convenzioni aziendali: validazione lato server del modulo Elementor (solo quel modulo), ID richiesta
