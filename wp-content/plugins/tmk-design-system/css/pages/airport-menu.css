@@ -28,8 +28,3 @@ body.tmk-airport-menu .tmk-menu-flipbook ._3d-flip-book.fb3d-fullscreen-mode{hei
 
 /* Il menu in testa ha solo due voci: niente freccia ne' sottomenu, le voci stanno centrate. */
 body.tmk-airport-menu #tmk-header .elementor-nav-menu .sub-arrow{display:none}
-
-/* Chi arriva dal QR deve restare qui. Del footer si tiene la riga legale (privacy, cookie, allergeni,
-   obbligatoria); si toglie quella con logo, social e le colonne Esplora / Il mondo TMK / Supporto, che
-   riporta sugli stessi percorsi nascosti dal menu in testa. */
-body.tmk-airport-menu #tmk-footer > div:first-child{display:none}
