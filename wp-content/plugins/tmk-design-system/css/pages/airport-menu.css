@@ -17,5 +17,19 @@
    serve una specificita' maggiore, non un altro !important. */
 body.tmk-airport-menu .tmk-menu-flipbook ._3d-flip-book.fb3d-fullscreen-mode{height:clamp(440px,calc(100dvh - 190px),1200px) !important}
 
+/* Telefono: il PDF e' una pagina verticale 9:16 pensata per stare a tutta larghezza. Il visualizzatore
+   la adatta all'ALTEZZA che gli si da' (lascia ~13% di margine e la barra in basso), quindi l'altezza si
+   ricava dalla larghezza dello schermo: ~1,95 volte la larghezza fa riempire la pagina da bordo a bordo,
+   centrata e intera, senza zoom (un passo di zoom la porterebbe oltre lo schermo e taglierebbe i lati).
+   Se lo schermo e' basso la pagina resta intera: si scorre la pagina, non il PDF. */
+@media (max-width:767px){
+	body.tmk-airport-menu .tmk-menu-flipbook ._3d-flip-book.fb3d-fullscreen-mode{height:clamp(520px,calc(100vw * 1.95),1000px) !important}
+}
+
 /* Il menu in testa ha solo due voci: niente freccia ne' sottomenu, le voci stanno centrate. */
 body.tmk-airport-menu #tmk-header .elementor-nav-menu .sub-arrow{display:none}
+
+/* Chi arriva dal QR deve restare qui. Del footer si tiene la riga legale (privacy, cookie, allergeni,
+   obbligatoria); si toglie quella con logo, social e le colonne Esplora / Il mondo TMK / Supporto, che
+   riporta sugli stessi percorsi nascosti dal menu in testa. */
+body.tmk-airport-menu #tmk-footer > div:first-child{display:none}
