@@ -157,6 +157,10 @@ html{scroll-padding-top:var(--space-9)}
 body.admin-bar header.elementor-location-header{top:46px}
 @media (min-width:783px){body.admin-bar header.elementor-location-header{top:32px}}
 @media (max-width:600px){body.admin-bar header.elementor-location-header{top:0}}
+/* Fino a 600px la barra di WordPress e' position:absolute e <html> ha un margine di 46px. Con
+   body{position:relative} la barra misura il suo top dal body, che parte gia' 46px sotto: finiva
+   sopra il logo e il pulsante del menu. Si riporta in cima con lo scarto esatto. */
+@media (max-width:600px){body.admin-bar #wpadminbar{top:-46px}}
 
 /* 3 — AMBIENT PAGE DECOR ───────────────────────────────────────────────────
    PageDecor from ShellFrame.jsx: cast art bleeding off the right deep in the page, botanicals
